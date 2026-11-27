@@ -153,11 +153,11 @@ else:
                 spec = json.loads(args[args.index("--speculative-config") + 1])
                 self.assertEqual(spec, {
                     "method": "mtp", "num_speculative_tokens": 3, "max_model_len": 500000,
-                    "draft_lm_head_quantization": "nvfp4",
                 })
                 self.assertEqual(args[args.index("--max-num-batched-tokens") + 1], "16384")
                 self.assertIn("VLLM_USE_V2_MODEL_RUNNER=1", args)
-                self.assertFalse(any(arg.startswith("VLLM_MTP_DRAFT_VOCAB=") for arg in args))
+                self.assertIn("VLLM_MTP_DRAFT_VOCAB=/opt/llm/draft_vocab_65536.npy", args)
+                self.assertIn("VLLM_MTP_DRAFT_VOCAB_QUANT=nvfp4", args)
 
     def test_same_base_missing_capability_rebuilds_once(self):
         self.cap.write_text("")

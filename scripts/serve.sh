@@ -101,6 +101,8 @@ MAMBA_SSM_DTYPE="${MAMBA_SSM_DTYPE:-}"
 GPU_MEM="${GPU_MEM:-0.80}"
 MTP="${MTP:-2}"
 MTP_DRAFT_QUANT="${MTP_DRAFT_QUANT:-}"
+FLASHINFER_AUTOTUNE="${FLASHINFER_AUTOTUNE:-0}"
+PLE_PREFETCH="${PLE_PREFETCH:-1}"
 BATCH_TOKENS="${BATCH_TOKENS:-8192}"
 case "$BATCH_TOKENS" in 0*|*[!0-9]*) echo "!! BATCH_TOKENS must be a positive integer"; exit 1 ;; esac
 DRAFT_MODEL="${DRAFT_MODEL:-}"
@@ -266,12 +268,21 @@ MTP_QUANT_JSON=""
 case "$MTP_DRAFT_QUANT" in
   "") ;;
   fp8|nvfp4)
-    if [ "$MTP" = 0 ] || [ -n "$DRAFT_MODEL" ] || [ "$DRAFT_VOCAB" != 0 ]; then
-      echo "!! MTP_DRAFT_QUANT requires MTP enabled, DRAFT_VOCAB=0 and no DRAFT_MODEL"
+    if [ "$MTP" = 0 ] || [ -n "$DRAFT_MODEL" ]; then
+      echo "!! MTP_DRAFT_QUANT requires MTP enabled and no DRAFT_MODEL"
       exit 1
     fi
-    MTP_QUANT_JSON=",\"draft_lm_head_quantization\":\"$MTP_DRAFT_QUANT\""
-    DRAFT_ENV=(-e VLLM_USE_V2_MODEL_RUNNER=1)
+    if [ "$DRAFT_VOCAB" = 0 ] || [ -z "$DRAFT_VOCAB" ]; then
+      MTP_QUANT_JSON=",\"draft_lm_head_quantization\":\"$MTP_DRAFT_QUANT\""
+      DRAFT_ENV=(-e VLLM_USE_V2_MODEL_RUNNER=1)
+    elif [ "$MTP_DRAFT_QUANT" = nvfp4 ]; then
+      # Slice first, then NVFP4-quantize only the reduced vocabulary copy in
+      # patch_mtp_draft_vocab.py (saves ~240 MiB and ~3.5x faster draft head).
+      DRAFT_ENV=(-e VLLM_USE_V2_MODEL_RUNNER=1 -e VLLM_MTP_DRAFT_VOCAB_QUANT=nvfp4)
+    else
+      echo "!! MTP_DRAFT_QUANT=fp8 requires DRAFT_VOCAB=0 (use nvfp4 with DRAFT_VOCAB=1)"
+      exit 1
+    fi
     ;;
   *) echo "!! MTP_DRAFT_QUANT must be fp8 or nvfp4"; exit 1 ;;
 esac
@@ -412,6 +423,9 @@ if [ -n "${PYTORCH_ALLOC_CONF:-}" ]; then
   ALLOCATOR_ENV=(-e "PYTORCH_ALLOC_CONF=$PYTORCH_ALLOC_CONF")
 fi
 
+AUTOTUNE_ARGS=(--no-enable-flashinfer-autotune)
+[ "$FLASHINFER_AUTOTUNE" = 1 ] && AUTOTUNE_ARGS=()
+
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 # If docker run itself fails (port already bound, ...) do not leave a Created container behind.
 trap 'rc=$?; [ $rc -ne 0 ] && docker rm -f "$NAME" >/dev/null 2>&1; exit $rc' EXIT
@@ -424,6 +438,7 @@ docker run -d --name "$NAME" --restart unless-stopped \
   "${ALLOCATOR_ENV[@]}" \
   "${CACHE_MNT[@]}" "${TEMPLATE_MNT[@]}" "${LOG_MNT[@]}" \
   -e VLLM_PLE_MMAP=1 -e VLLM_PLE_MMAP_WORKERS="${WORKERS:-32}" -e VLLM_PLE_MMAP_PREWARM="$PREWARM" \
+  -e VLLM_PLE_MMAP_PREFETCH="$PLE_PREFETCH" \
   -e VLLM_QSA_EXACT_TOPK="$EXACT_TOPK" "${DETENV[@]}" \
   -e VLLM_USE_FLASHINFER_SAMPLER=1 -e VLLM_ALLOW_LONG_MAX_MODEL_LEN="$ALLOW_LONG" \
   "${HYBRID_ENV[@]}" "${DRAFT_ENV[@]}" \
@@ -434,7 +449,7 @@ docker run -d --name "$NAME" --restart unless-stopped \
     --max-model-len "$CTX" --max-num-seqs "$SEQS" --gpu-memory-utilization "$GPU_MEM" \
     $PC_ARG --enable-prompt-tokens-details --enable-chunked-prefill --max-num-batched-tokens "$BATCH_TOKENS" \
     $CC \
-    --no-enable-flashinfer-autotune \
+    "${AUTOTUNE_ARGS[@]}" \
     --kv-cache-dtype "$KV_DTYPE" ${KV_CACHE_MEM:+--kv-cache-memory-bytes "$KV_CACHE_MEM"} \
     "${SSM_ARGS[@]}" \
     "${OVR_ARGS[@]}" "${LOGARGS[@]}" $EXTRA \

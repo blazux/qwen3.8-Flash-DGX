@@ -1,0 +1,1703 @@
+{
+  "date": "2026-11-29",
+  "default_recipe_changed": false,
+  "optional_mode_enabled_in_production": false,
+  "live_benchmark_complete": false,
+  "stop_reason": "campaign_admission_reserve",
+  "comparison": "Same optional image and serving configuration: request flag absent versus true. Not a production-image A/B.",
+  "source_report_sha256": "15521ddf271a336f7c45e4d06a8fd76d063c38d913236dcf5d0896e862d85115",
+  "actual_Chat_requests": 123,
+  "HTTP_200_requests": 123,
+  "actual_prompt_count_mismatches": 0,
+  "image": "sha256:441e4ca01ade49427c4371fd3bd8a5daa3dcdfc807b1d758750fd83a637ba368",
+  "model_context_capacity": 500000,
+  "phase_counts": {
+    "performance_warmup": 6,
+    "performance": 84,
+    "context_first_use": 4,
+    "context": 4,
+    "screen": 25
+  },
+  "performance_HTTP_200": 84,
+  "native_performance_waves_valid": 36,
+  "fresh_prefix_cache_confirmed_native_waves": 36,
+  "metrics": [
+    {
+      "case": "perf-clean-decode",
+      "concurrency": 1,
+      "waves_per_arm": 2,
+      "requests_per_arm": 2,
+      "quality_grade_applicable": false,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "timing_valid_requests": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "transport_and_finish_valid": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": true,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "generated_tokens": {
+          "OFF": 256.0,
+          "ON": 256.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "ttft_s": {
+          "OFF": 0.21816561208106577,
+          "ON": 0.20897979103028774,
+          "ON_over_OFF": 0.9578951927246684,
+          "relative_change_percent": -4.210480727533161
+        },
+        "end_to_end_s": {
+          "OFF": 4.407070558634587,
+          "ON": 4.396691990550607,
+          "ON_over_OFF": 0.997645018851889,
+          "relative_change_percent": -0.23549811481109462
+        },
+        "decode_window_tok_s": {
+          "OFF": 60.925811444057146,
+          "ON": 60.901887760097836,
+          "ON_over_OFF": 0.9996073308932245,
+          "relative_change_percent": -0.03926691067754895
+        },
+        "first_tool_name_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "first_tool_arguments_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 1244.0,
+          "ON": 1244.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 282.2737644540806,
+          "ON": 282.94056520194215,
+          "ON_over_OFF": 1.002362248397938,
+          "relative_change_percent": 0.23622483979379716
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.19157060398720205,
+          "ON": 0.18755276803858578,
+          "ON_over_OFF": 0.9790268659961803,
+          "relative_change_percent": -2.0973134003819727
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 4.185662789037451,
+          "ON": 4.186827881960198,
+          "ON_over_OFF": 1.0002783532695942,
+          "relative_change_percent": 0.027835326959424478
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.01641436387857824,
+          "ON": 0.016418932870432112,
+          "ON_over_OFF": 1.0002783532695918,
+          "relative_change_percent": 0.02783532695918023
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 355.0653013017069,
+          "ON": 362.5729328016038,
+          "ON_over_OFF": 1.0211443682961223,
+          "relative_change_percent": 2.114436829612232
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.9402985074626866,
+          "ON": 0.9402985074626866,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 56.564440920487506,
+        "ON": 56.53910810863819,
+        "ON_over_OFF": 0.9995521424513869,
+        "relative_change_percent": -0.044785754861309535
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-clean-decode",
+      "concurrency": 2,
+      "waves_per_arm": 2,
+      "requests_per_arm": 4,
+      "quality_grade_applicable": false,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "timing_valid_requests": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "transport_and_finish_valid": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": true,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "generated_tokens": {
+          "OFF": 256.0,
+          "ON": 256.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "ttft_s": {
+          "OFF": 0.32517760002519935,
+          "ON": 0.31676942540798336,
+          "ON_over_OFF": 0.9741428234399774,
+          "relative_change_percent": -2.585717656002262
+        },
+        "end_to_end_s": {
+          "OFF": 5.24639759445563,
+          "ON": 5.23905680293683,
+          "ON_over_OFF": 0.9986007938996927,
+          "relative_change_percent": -0.13992061003073042
+        },
+        "decode_window_tok_s": {
+          "OFF": 51.84518265782391,
+          "ON": 51.82582331373912,
+          "ON_over_OFF": 0.9996265931935747,
+          "relative_change_percent": -0.037340680642528046
+        },
+        "first_tool_name_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "first_tool_arguments_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 1244.0,
+          "ON": 1244.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 237.1183801359851,
+          "ON": 237.45288472307578,
+          "ON_over_OFF": 1.001410707119789,
+          "relative_change_percent": 0.14107071197890786
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.2980587700731121,
+          "ON": 0.2850302772130817,
+          "ON_over_OFF": 0.956288845797644,
+          "relative_change_percent": -4.371115420235605
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 4.907770542718936,
+          "ON": 4.9213090017437935,
+          "ON_over_OFF": 1.0027585762021705,
+          "relative_change_percent": 0.27585762021704596
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.019246158991054606,
+          "ON": 0.019299250987230537,
+          "ON_over_OFF": 1.0027585762021716,
+          "relative_change_percent": 0.275857620217157
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 228.58657890920443,
+          "ON": 238.57294908651588,
+          "ON_over_OFF": 1.0436874738008046,
+          "relative_change_percent": 4.368747380080462
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.9502487562189055,
+          "ON": 0.9502487562189055,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 94.33873520355657,
+        "ON": 95.2407961925949,
+        "ON_over_OFF": 1.0095619364314343,
+        "relative_change_percent": 0.9561936431434326
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-clean-decode",
+      "concurrency": 4,
+      "waves_per_arm": 2,
+      "requests_per_arm": 8,
+      "quality_grade_applicable": false,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "timing_valid_requests": {
+        "baseline": 8,
+        "candidate": 8
+      },
+      "transport_and_finish_valid": {
+        "baseline": 8,
+        "candidate": 8
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": true,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "generated_tokens": {
+          "OFF": 256.0,
+          "ON": 256.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "ttft_s": {
+          "OFF": 0.40767299802973866,
+          "ON": 0.4073836070019752,
+          "ON_over_OFF": 0.9992901393294084,
+          "relative_change_percent": -0.07098606705916444
+        },
+        "end_to_end_s": {
+          "OFF": 6.3564452370628715,
+          "ON": 6.280475823092274,
+          "ON_over_OFF": 0.988048443565967,
+          "relative_change_percent": -1.1951556434033006
+        },
+        "decode_window_tok_s": {
+          "OFF": 42.94387833965753,
+          "ON": 43.44023175593237,
+          "ON_over_OFF": 1.0115581879295814,
+          "relative_change_percent": 1.155818792958141
+        },
+        "first_tool_name_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "first_tool_arguments_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": null,
+          "ON": null,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 0.0,
+          "ON": 0.0,
+          "ON_over_OFF": null,
+          "relative_change_percent": null
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 1244.0,
+          "ON": 1244.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 195.70701396215014,
+          "ON": 198.09004585993353,
+          "ON_over_OFF": 1.0121765278082688,
+          "relative_change_percent": 1.2176527808268833
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.35372533358167857,
+          "ON": 0.3507492726203054,
+          "ON_over_OFF": 0.9915865201645616,
+          "relative_change_percent": -0.8413479835438387
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 5.937127308134222,
+          "ON": 5.870106628804933,
+          "ON_over_OFF": 0.9887115980758124,
+          "relative_change_percent": -1.1288401924187563
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.023282852188761673,
+          "ON": 0.023020025995313484,
+          "ON_over_OFF": 0.9887115980758125,
+          "relative_change_percent": -1.1288401924187452
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 68.0,
+          "ON": 68.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 192.24396527957322,
+          "ON": 193.8711210206689,
+          "ON_over_OFF": 1.0084640146635,
+          "relative_change_percent": 0.8464014663499997
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.9465174129353234,
+          "ON": 0.9465174129353234,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 156.43082834150152,
+        "ON": 159.1379433996281,
+        "ON_over_OFF": 1.0173055086828329,
+        "relative_change_percent": 1.730550868283287
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-tools-clean",
+      "concurrency": 1,
+      "waves_per_arm": 2,
+      "requests_per_arm": 2,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "timing_valid_requests": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "transport_and_finish_valid": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "generated_tokens": {
+          "OFF": 101.0,
+          "ON": 102.0,
+          "ON_over_OFF": 1.00990099009901,
+          "relative_change_percent": 0.990099009900991
+        },
+        "ttft_s": {
+          "OFF": 0.4257488395087421,
+          "ON": 0.44277849153149873,
+          "ON_over_OFF": 1.0399992917007281,
+          "relative_change_percent": 3.9999291700728135
+        },
+        "end_to_end_s": {
+          "OFF": 2.166568666580133,
+          "ON": 2.1942697184858844,
+          "ON_over_OFF": 1.0127856791861929,
+          "relative_change_percent": 1.2785679186192889
+        },
+        "decode_window_tok_s": {
+          "OFF": 57.515708011860674,
+          "ON": 57.72676014062963,
+          "ON_over_OFF": 1.0036694693687058,
+          "relative_change_percent": 0.36694693687058244
+        },
+        "first_tool_name_s": {
+          "OFF": 0.546707249013707,
+          "ON": 0.5650393459945917,
+          "ON_over_OFF": 1.0335318344762336,
+          "relative_change_percent": 3.3531834476233646
+        },
+        "first_tool_arguments_s": {
+          "OFF": 0.6103956724982709,
+          "ON": 2.129874825011939,
+          "ON_over_OFF": 3.4893347397019303,
+          "relative_change_percent": 248.93347397019303
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.18464683298952878,
+          "ON": 1.68709633348044,
+          "ON_over_OFF": 9.136882047557862,
+          "relative_change_percent": 813.6882047557862
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 22.0,
+          "ON": 1.0,
+          "ON_over_OFF": 0.045454545454545456,
+          "relative_change_percent": -95.45454545454545
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 28.0,
+          "ON": 238.0,
+          "ON_over_OFF": 8.5,
+          "relative_change_percent": 750.0
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 238.0,
+          "ON": 238.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 109.85241093898884,
+          "ON": 108.46438346352245,
+          "ON_over_OFF": 0.9873646152724196,
+          "relative_change_percent": -1.2635384727580412
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.38671863707713783,
+          "ON": 0.4132892689667642,
+          "ON_over_OFF": 1.0687079166663653,
+          "relative_change_percent": 6.870791666636533
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 1.740633603418246,
+          "ON": 1.7485046675428748,
+          "ON_over_OFF": 1.0045219534479697,
+          "relative_change_percent": 0.45219534479696843
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.01740633603418243,
+          "ON": 0.01731192740141463,
+          "ON_over_OFF": 0.9945761915326464,
+          "relative_change_percent": -0.5423808467353575
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 1122.2772344636157,
+          "ON": 1260.6190191136152,
+          "ON_over_OFF": 1.1232688148718608,
+          "relative_change_percent": 12.326881487186082
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.8690476190476191,
+          "ON": 0.9487179487179487,
+          "ON_over_OFF": 1.0916754478398314,
+          "relative_change_percent": 9.16754478398314
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 43.596365442178445,
+        "ON": 43.98259721023921,
+        "ON_over_OFF": 1.0088592653113027,
+        "relative_change_percent": 0.8859265311302655
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-tools-clean",
+      "concurrency": 2,
+      "waves_per_arm": 2,
+      "requests_per_arm": 4,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "timing_valid_requests": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "transport_and_finish_valid": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "generated_tokens": {
+          "OFF": 101.0,
+          "ON": 102.5,
+          "ON_over_OFF": 1.0148514851485149,
+          "relative_change_percent": 1.4851485148514865
+        },
+        "ttft_s": {
+          "OFF": 0.7130868973908946,
+          "ON": 0.764848149032332,
+          "ON_over_OFF": 1.0725875792008324,
+          "relative_change_percent": 7.258757920083236
+        },
+        "end_to_end_s": {
+          "OFF": 2.80078304244671,
+          "ON": 3.0490527065703645,
+          "ON_over_OFF": 1.0886429474761354,
+          "relative_change_percent": 8.864294747613544
+        },
+        "decode_window_tok_s": {
+          "OFF": 48.12226362880024,
+          "ON": 44.605771989973505,
+          "ON_over_OFF": 0.9269258888993288,
+          "relative_change_percent": -7.307411110067119
+        },
+        "first_tool_name_s": {
+          "OFF": 0.8984960003290325,
+          "ON": 0.9541690235491842,
+          "ON_over_OFF": 1.0619624608231577,
+          "relative_change_percent": 6.196246082315771
+        },
+        "first_tool_arguments_s": {
+          "OFF": 0.9775934249628335,
+          "ON": 3.0473830949049443,
+          "ON_over_OFF": 3.117229532329149,
+          "relative_change_percent": 211.72295323291488
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.26450652757193893,
+          "ON": 2.2802026574499905,
+          "ON_over_OFF": 8.620591251116986,
+          "relative_change_percent": 762.0591251116986
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 20.5,
+          "ON": 1.0,
+          "ON_over_OFF": 0.04878048780487805,
+          "relative_change_percent": -95.1219512195122
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 28.0,
+          "ON": 238.0,
+          "ON_over_OFF": 8.5,
+          "relative_change_percent": 750.0
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 238.0,
+          "ON": 238.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 84.99143535892392,
+          "ON": 78.06583292246518,
+          "ON_over_OFF": 0.9185141137196764,
+          "relative_change_percent": -8.14858862803236
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.5607467868248932,
+          "ON": 0.6005480741732754,
+          "ON_over_OFF": 1.0709790734134177,
+          "relative_change_percent": 7.097907341341769
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 2.0922146589728072,
+          "ON": 2.2889454794931225,
+          "ON_over_OFF": 1.0940299407981886,
+          "relative_change_percent": 9.40299407981886
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.02092214658972806,
+          "ON": 0.02254586403683914,
+          "ON_over_OFF": 1.0776075934726632,
+          "relative_change_percent": 7.760759347266322
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 773.9725792055699,
+          "ON": 867.5444580952937,
+          "ON_over_OFF": 1.1208981834805685,
+          "relative_change_percent": 12.089818348056847
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.925,
+          "ON": 0.9119496855345912,
+          "ON_over_OFF": 0.9858915519292878,
+          "relative_change_percent": -1.410844807071221
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 69.17334793231078,
+        "ON": 63.548793466041424,
+        "ON_over_OFF": 0.9186889946143242,
+        "relative_change_percent": -8.131100538567582
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-tools-clean",
+      "concurrency": 4,
+      "waves_per_arm": 2,
+      "requests_per_arm": 8,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 8,
+        "candidate": 8
+      },
+      "timing_valid_requests": {
+        "baseline": 8,
+        "candidate": 8
+      },
+      "transport_and_finish_valid": {
+        "baseline": 8,
+        "candidate": 8
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": true,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "generated_tokens": {
+          "OFF": 101.0,
+          "ON": 103.0,
+          "ON_over_OFF": 1.0198019801980198,
+          "relative_change_percent": 1.980198019801982
+        },
+        "ttft_s": {
+          "OFF": 0.999950148514472,
+          "ON": 1.0983734994661063,
+          "ON_over_OFF": 1.098428257746501,
+          "relative_change_percent": 9.842825774650098
+        },
+        "end_to_end_s": {
+          "OFF": 3.1934071889845654,
+          "ON": 3.544266942073591,
+          "ON_over_OFF": 1.109870032953922,
+          "relative_change_percent": 10.987003295392196
+        },
+        "decode_window_tok_s": {
+          "OFF": 43.98792623262804,
+          "ON": 41.777083435005444,
+          "ON_over_OFF": 0.9497397811860768,
+          "relative_change_percent": -5.026021881392317
+        },
+        "first_tool_name_s": {
+          "OFF": 1.1791826544795185,
+          "ON": 1.2601091379765421,
+          "ON_over_OFF": 1.0686293028392144,
+          "relative_change_percent": 6.862930283921442
+        },
+        "first_tool_arguments_s": {
+          "OFF": 1.2657585518900305,
+          "ON": 3.5425938424887136,
+          "ON_over_OFF": 2.798791157443821,
+          "relative_change_percent": 179.87911574438212
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.2571121333166957,
+          "ON": 2.441550488001667,
+          "ON_over_OFF": 9.496053167566028,
+          "relative_change_percent": 849.6053167566029
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 20.0,
+          "ON": 1.0,
+          "ON_over_OFF": 0.05,
+          "relative_change_percent": -95.0
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 28.0,
+          "ON": 238.0,
+          "ON_over_OFF": 8.5,
+          "relative_change_percent": 750.0
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 238.0,
+          "ON": 238.0,
+          "ON_over_OFF": 1.0,
+          "relative_change_percent": 0.0
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 74.53349544415624,
+          "ON": 67.15069827339568,
+          "ON_over_OFF": 0.9009465861386834,
+          "relative_change_percent": -9.90534138613166
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.7434743977210019,
+          "ON": 0.8209590447659139,
+          "ON_over_OFF": 1.1042196574386802,
+          "relative_change_percent": 10.421965743868022
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 2.310077183035901,
+          "ON": 2.451515457156347,
+          "ON_over_OFF": 1.061226644355912,
+          "relative_change_percent": 6.122664435591196
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.023100771830358982,
+          "ON": 0.024034465266238716,
+          "ON_over_OFF": 1.040418278780308,
+          "relative_change_percent": 4.0418278780308015
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 434.0,
+          "ON": 521.0,
+          "ON_over_OFF": 1.2004608294930876,
+          "relative_change_percent": 20.04608294930876
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 584.1081582089098,
+          "ON": 634.6651731299091,
+          "ON_over_OFF": 1.086554200982273,
+          "relative_change_percent": 8.655420098227307
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.9196897190490892,
+          "ON": 0.9177215189873418,
+          "ON_over_OFF": 0.9978599303428307,
+          "relative_change_percent": -0.21400696571692857
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 116.38470226169945,
+        "ON": 113.60518906176273,
+        "ON_over_OFF": 0.9761178819387554,
+        "relative_change_percent": -2.388211806124463
+      },
+      "useful_speed_comparison_qualified": true,
+      "qualification": "Same application output; finite two-wave observations, not a zero-impact guarantee."
+    },
+    {
+      "case": "perf-tools-markers",
+      "concurrency": 1,
+      "waves_per_arm": 2,
+      "requests_per_arm": 2,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "timing_valid_requests": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "transport_and_finish_valid": {
+        "baseline": 2,
+        "candidate": 2
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": false,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "generated_tokens": {
+          "OFF": 82.0,
+          "ON": 51.0,
+          "ON_over_OFF": 0.6219512195121951,
+          "relative_change_percent": -37.80487804878049
+        },
+        "ttft_s": {
+          "OFF": 0.4097776155686006,
+          "ON": 0.4304337929934263,
+          "ON_over_OFF": 1.0504082620427266,
+          "relative_change_percent": 5.040826204272664
+        },
+        "end_to_end_s": {
+          "OFF": 1.8252204590244219,
+          "ON": 1.6007454985519871,
+          "ON_over_OFF": 0.8770148781959105,
+          "relative_change_percent": -12.298512180408949
+        },
+        "decode_window_tok_s": {
+          "OFF": 57.31335249295402,
+          "ON": 42.79615449056788,
+          "ON_over_OFF": 0.7467047839476699,
+          "relative_change_percent": -25.32952160523301
+        },
+        "first_tool_name_s": {
+          "OFF": 0.5294638775521889,
+          "ON": 0.5529970385832712,
+          "ON_over_OFF": 1.044447151219986,
+          "relative_change_percent": 4.444715121998599
+        },
+        "first_tool_arguments_s": {
+          "OFF": 0.5942828010302037,
+          "ON": 1.598767336574383,
+          "ON_over_OFF": 2.6902466869357164,
+          "relative_change_percent": 169.02466869357164
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.1845051854616031,
+          "ON": 1.1683335435809568,
+          "ON_over_OFF": 6.332253159486922,
+          "relative_change_percent": 533.2253159486922
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 16.0,
+          "ON": 1.0,
+          "ON_over_OFF": 0.0625,
+          "relative_change_percent": -93.75
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 28.0,
+          "ON": 84.0,
+          "ON_over_OFF": 3.0,
+          "relative_change_percent": 200.0
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 189.0,
+          "ON": 84.0,
+          "ON_over_OFF": 0.4444444444444444,
+          "relative_change_percent": -55.55555555555556
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 103.54925614970111,
+          "ON": 52.47557986121013,
+          "ON_over_OFF": 0.5067692595043485,
+          "relative_change_percent": -49.32307404956515
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.37911973241716623,
+          "ON": 0.4000944369472563,
+          "ON_over_OFF": 1.0553247503008112,
+          "relative_change_percent": 5.532475030081119
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 1.4181244110222906,
+          "ON": 1.1696456510107964,
+          "ON_over_OFF": 0.824783525281557,
+          "relative_change_percent": -17.521647471844304
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.01750770877805302,
+          "ON": 0.023392913020215955,
+          "ON_over_OFF": 1.3361493109561198,
+          "relative_change_percent": 33.61493109561198
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 1070.9020954239209,
+          "ON": 1247.2066357867361,
+          "ON_over_OFF": 1.1646318007184628,
+          "relative_change_percent": 16.463180071846285
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.8805970149253731,
+          "ON": 0.8857142857142857,
+          "ON_over_OFF": 1.0058111380145278,
+          "relative_change_percent": 0.5811138014527817
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 42.84371569013855,
+        "ON": 29.824694176597625,
+        "ON_over_OFF": 0.6961276279653412,
+        "relative_change_percent": -30.38723720346588
+      },
+      "useful_speed_comparison_qualified": false,
+      "qualification": "Different and often wrong outputs. Timing is diagnostic; no useful-speed win is inferred."
+    },
+    {
+      "case": "perf-tools-markers",
+      "concurrency": 2,
+      "waves_per_arm": 2,
+      "requests_per_arm": 4,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 1
+      },
+      "timing_valid_requests": {
+        "baseline": 0,
+        "candidate": 1
+      },
+      "transport_and_finish_valid": {
+        "baseline": 4,
+        "candidate": 4
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": false,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "generated_tokens": {
+          "OFF": 82.0,
+          "ON": 112.0,
+          "ON_over_OFF": 1.3658536585365855,
+          "relative_change_percent": 36.585365853658544
+        },
+        "ttft_s": {
+          "OFF": 0.7025047135539353,
+          "ON": 0.6168493245495483,
+          "ON_over_OFF": 0.8780714387366019,
+          "relative_change_percent": -12.192856126339812
+        },
+        "end_to_end_s": {
+          "OFF": 2.500291967415251,
+          "ON": 3.101028084522113,
+          "ON_over_OFF": 1.2402663868603676,
+          "relative_change_percent": 24.026638686036762
+        },
+        "decode_window_tok_s": {
+          "OFF": 45.088095908623224,
+          "ON": 44.580207873315956,
+          "ON_over_OFF": 0.9887356512828449,
+          "relative_change_percent": -1.1264348717155093
+        },
+        "first_tool_name_s": {
+          "OFF": 0.8835239894688129,
+          "ON": 0.7934797659981996,
+          "ON_over_OFF": 0.8980851402521065,
+          "relative_change_percent": -10.19148597478935
+        },
+        "first_tool_arguments_s": {
+          "OFF": 0.9626539420569316,
+          "ON": 3.097696982556954,
+          "ON_over_OFF": 3.217871809612094,
+          "relative_change_percent": 221.7871809612094
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.2647923110052943,
+          "ON": 2.4808476580074057,
+          "ON_over_OFF": 9.3690320862746,
+          "relative_change_percent": 836.9032086274601
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 16.0,
+          "ON": 1.0,
+          "ON_over_OFF": 0.0625,
+          "relative_change_percent": -93.75
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 28.0,
+          "ON": 191.5,
+          "ON_over_OFF": 6.839285714285714,
+          "relative_change_percent": 583.9285714285714
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 189.0,
+          "ON": 200.0,
+          "ON_over_OFF": 1.0582010582010581,
+          "relative_change_percent": 5.820105820105814
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 75.5954972423292,
+          "ON": 63.59734847154661,
+          "ON_over_OFF": 0.8412848753104794,
+          "relative_change_percent": -15.871512468952066
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.5511666637612507,
+          "ON": 0.5521068847738206,
+          "ON_over_OFF": 1.0017058742380276,
+          "relative_change_percent": 0.17058742380275937
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 1.804235161980614,
+          "ON": 2.1977475552703254,
+          "ON_over_OFF": 1.2181048244607593,
+          "relative_change_percent": 21.81048244607593
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.022274508172600183,
+          "ON": 0.02315285470217454,
+          "ON_over_OFF": 1.0394328136346827,
+          "relative_change_percent": 3.943281363468265
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 736.62149554318,
+          "ON": 907.1040831671844,
+          "ON_over_OFF": 1.231438518500321,
+          "relative_change_percent": 23.143851850032092
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.8872180451127819,
+          "ON": 0.8175,
+          "ON_over_OFF": 0.9214194915254238,
+          "relative_change_percent": -7.858050847457621
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 61.45314298070549,
+        "ON": 60.219645889869525,
+        "ON_over_OFF": 0.9799278437032383,
+        "relative_change_percent": -2.0072156296761734
+      },
+      "useful_speed_comparison_qualified": false,
+      "qualification": "Different and often wrong outputs. Timing is diagnostic; no useful-speed win is inferred."
+    },
+    {
+      "case": "perf-tools-markers",
+      "concurrency": 4,
+      "waves_per_arm": 2,
+      "requests_per_arm": 8,
+      "quality_grade_applicable": true,
+      "exact_task_successes": {
+        "baseline": 0,
+        "candidate": 6
+      },
+      "timing_valid_requests": {
+        "baseline": 0,
+        "candidate": 6
+      },
+      "transport_and_finish_valid": {
+        "baseline": 6,
+        "candidate": 8
+      },
+      "all_prompt_count_checks_pass": true,
+      "application_output_hashes_identical": false,
+      "prompt_IDs_identical": false,
+      "client": {
+        "prompt_tokens": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "generated_tokens": {
+          "OFF": 80.0,
+          "ON": 132.0,
+          "ON_over_OFF": 1.65,
+          "relative_change_percent": 64.99999999999999
+        },
+        "ttft_s": {
+          "OFF": 0.9714716024463996,
+          "ON": 1.0540102659724653,
+          "ON_over_OFF": 1.084962507723554,
+          "relative_change_percent": 8.496250772355406
+        },
+        "end_to_end_s": {
+          "OFF": 2.8100369814783335,
+          "ON": 3.972092097508721,
+          "ON_over_OFF": 1.413537303490946,
+          "relative_change_percent": 41.3537303490946
+        },
+        "decode_window_tok_s": {
+          "OFF": 43.04516270605742,
+          "ON": 44.91184327096751,
+          "ON_over_OFF": 1.043365629203381,
+          "relative_change_percent": 4.336562920338105
+        },
+        "first_tool_name_s": {
+          "OFF": 1.1301242109620944,
+          "ON": 1.2175458431011066,
+          "ON_over_OFF": 1.0773557731893812,
+          "relative_change_percent": 7.735577318938125
+        },
+        "first_tool_arguments_s": {
+          "OFF": 1.214733794447966,
+          "ON": 3.9002260745037347,
+          "ON_over_OFF": 3.2107660891052983,
+          "relative_change_percent": 221.0766089105298
+        },
+        "tool_argument_delivery_lag_after_first_token_s": {
+          "OFF": 0.2443244281457737,
+          "ON": 2.8460601520491764,
+          "ON_over_OFF": 11.648692575067047,
+          "relative_change_percent": 1064.8692575067048
+        },
+        "tool_argument_nonempty_delta_count": {
+          "OFF": 16.0,
+          "ON": 1.0,
+          "ON_over_OFF": 0.0625,
+          "relative_change_percent": -93.75
+        },
+        "largest_tool_argument_delta_chars": {
+          "OFF": 31.0,
+          "ON": 191.0,
+          "ON_over_OFF": 6.161290322580645,
+          "relative_change_percent": 516.1290322580645
+        },
+        "application_payload_utf8_bytes": {
+          "OFF": 185.0,
+          "ON": 199.0,
+          "ON_over_OFF": 1.0756756756756756,
+          "relative_change_percent": 7.567567567567557
+        },
+        "application_payload_bytes_per_wall_s": {
+          "OFF": 66.13386091275362,
+          "ON": 50.009087864350356,
+          "ON_over_OFF": 0.7561797719677111,
+          "relative_change_percent": -24.382022803228885
+        }
+      },
+      "native": {
+        "native_prefill_phase_mean_s": {
+          "OFF": 0.7150538671412505,
+          "ON": 0.8154762790654786,
+          "ON_over_OFF": 1.140440345180863,
+          "relative_change_percent": 14.04403451808629
+        },
+        "native_decode_phase_mean_s": {
+          "OFF": 1.889387046569027,
+          "ON": 2.552789205859881,
+          "ON_over_OFF": 1.351120306712983,
+          "relative_change_percent": 35.112030671298314
+        },
+        "native_request_mean_time_per_output_token_s": {
+          "OFF": 0.02367725185399573,
+          "ON": 0.024332563933377183,
+          "ON_over_OFF": 1.0276768639968181,
+          "relative_change_percent": 2.7676863996818124
+        },
+        "native_prefill_computed_KV_tokens_mean": {
+          "OFF": 406.0,
+          "ON": 499.0,
+          "ON_over_OFF": 1.229064039408867,
+          "relative_change_percent": 22.906403940886698
+        },
+        "computed_KV_tokens_per_summed_prefill_phase_s": {
+          "OFF": 567.8174500893829,
+          "ON": 612.2600024366754,
+          "ON_over_OFF": 1.078269085143996,
+          "relative_change_percent": 7.8269085143996
+        },
+        "MTP_accepted_over_draft_tokens": {
+          "OFF": 0.8712121212121212,
+          "ON": 0.8857142857142857,
+          "ON_over_OFF": 1.0166459627329192,
+          "relative_change_percent": 1.6645962732919184
+        }
+      },
+      "wave_aggregate_output_tok_s": {
+        "OFF": 110.56774422330163,
+        "ON": 107.88389231702484,
+        "ON_over_OFF": 0.9757266287276649,
+        "relative_change_percent": -2.4273371272335087
+      },
+      "useful_speed_comparison_qualified": false,
+      "qualification": "Different and often wrong outputs. Timing is diagnostic; no useful-speed win is inferred."
+    }
+  ],
+  "context_steady": [
+    {
+      "case": "prefill-clean-16000",
+      "steady_samples_per_arm": 1,
+      "actual_prompt_IDs_identical": true,
+      "all_exact_READY": true,
+      "prompt_tokens": {
+        "OFF": 15929,
+        "ON": 15929,
+        "ON_over_OFF": 1.0,
+        "relative_change_percent": 0.0
+      },
+      "ttft_s": {
+        "OFF": 4.6623530650977045,
+        "ON": 4.642961091827601,
+        "ON_over_OFF": 0.9958407325658644,
+        "relative_change_percent": -0.41592674341356384
+      },
+      "native_prefill_phase_s": {
+        "OFF": 4.597950060851872,
+        "ON": 4.5836245361715555,
+        "ON_over_OFF": 0.9968843670569005,
+        "relative_change_percent": -0.31156329430994667
+      },
+      "computed_KV_tok_per_summed_prefill_phase_s": {
+        "OFF": 3464.3699451248062,
+        "ON": 3475.197384579977,
+        "ON_over_OFF": 1.0031253704502336,
+        "relative_change_percent": 0.31253704502336443
+      },
+      "generation_rate_not_interpreted": "Only two generated tokens: not a decode benchmark."
+    },
+    {
+      "case": "prefill-clean-64000",
+      "steady_samples_per_arm": 1,
+      "actual_prompt_IDs_identical": true,
+      "all_exact_READY": true,
+      "prompt_tokens": {
+        "OFF": 63761,
+        "ON": 63761,
+        "ON_over_OFF": 1.0,
+        "relative_change_percent": 0.0
+      },
+      "ttft_s": {
+        "OFF": 18.7106177569367,
+        "ON": 18.99513336387463,
+        "ON_over_OFF": 1.0152061043966574,
+        "relative_change_percent": 1.5206104396657372
+      },
+      "native_prefill_phase_s": {
+        "OFF": 18.56162372790277,
+        "ON": 18.833270030096173,
+        "ON_over_OFF": 1.0146348350863859,
+        "relative_change_percent": 1.4634835086385856
+      },
+      "computed_KV_tok_per_summed_prefill_phase_s": {
+        "OFF": 3435.098186165214,
+        "ON": 3385.55120263809,
+        "ON_over_OFF": 0.9855762540568205,
+        "relative_change_percent": -1.4423745943179522
+      },
+      "generation_rate_not_interpreted": "Only two generated tokens: not a decode benchmark."
+    }
+  ],
+  "screen": [
+    {
+      "case": "clean-arithmetic",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "clean-prose",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "literal-copy-no-tools",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "literal-copy-thinking-no-tools",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "bare-eos-quote",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "tool-clean-forced",
+      "arms": {
+        "baseline": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": true
+        },
+        "candidate": {
+          "observations": 2,
+          "HTTP_200": 2,
+          "exact_task_successes": 2,
+          "full_and_stream_both_observed": true
+        }
+      }
+    },
+    {
+      "case": "tool-read-forced",
+      "arms": {
+        "baseline": {
+          "observations": 1,
+          "HTTP_200": 1,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": false
+        },
+        "candidate": {
+          "observations": 0,
+          "HTTP_200": 0,
+          "exact_task_successes": 0,
+          "full_and_stream_both_observed": false
+        }
+      }
+    }
+  ],
+  "streaming_parity": {
+    "paired_cases": 12,
+    "token_IDs_exact": 12,
+    "content_exact": 12,
+    "parsed_calls_exact": 12,
+    "not_a_quality_rate": "Parity also reproduces wrong answers; semantic success is reported separately."
+  },
+  "mixed": {
+    "executed": false,
+    "state_isolation_qualified": false
+  },
+  "CPU_context_accounting": {
+    "complete": true,
+    "all_frontend_renders_passed": true,
+    "analysis": [
+      {
+        "case": "clean-prose",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 44,
+        "optional_OFF_prompt_tokens": 44,
+        "optional_OFF_and_ON_token_identical": true,
+        "optional_ON_prompt_tokens": 44,
+        "ON_minus_OFF_prompt_tokens": 0,
+        "ON_minus_OFF_prompt_fraction": 0.0,
+        "ON_minus_OFF_remaining_context_tokens": 0,
+        "configured_context_limit_unchanged": true
+      },
+      {
+        "case": "tool-clean-forced",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 330,
+        "optional_OFF_prompt_tokens": 330,
+        "optional_OFF_and_ON_token_identical": false,
+        "optional_ON_prompt_tokens": 417,
+        "ON_minus_OFF_prompt_tokens": 87,
+        "ON_minus_OFF_prompt_fraction": 0.2636363636363636,
+        "ON_minus_OFF_remaining_context_tokens": -87,
+        "configured_context_limit_unchanged": true
+      },
+      {
+        "case": "tool-read-forced",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 331,
+        "optional_OFF_prompt_tokens": 331,
+        "optional_OFF_and_ON_token_identical": false,
+        "optional_ON_prompt_tokens": 421,
+        "ON_minus_OFF_prompt_tokens": 90,
+        "ON_minus_OFF_prompt_fraction": 0.2719033232628399,
+        "ON_minus_OFF_remaining_context_tokens": -90,
+        "configured_context_limit_unchanged": true
+      },
+      {
+        "case": "wide-32-tools-clean",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 2428,
+        "optional_OFF_prompt_tokens": 2428,
+        "optional_OFF_and_ON_token_identical": false,
+        "optional_ON_prompt_tokens": 3414,
+        "ON_minus_OFF_prompt_tokens": 986,
+        "ON_minus_OFF_prompt_fraction": 0.4060955518945634,
+        "ON_minus_OFF_remaining_context_tokens": -986,
+        "configured_context_limit_unchanged": true
+      },
+      {
+        "case": "wide-32-tools-markers",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 2429,
+        "optional_OFF_prompt_tokens": 2429,
+        "optional_OFF_and_ON_token_identical": false,
+        "optional_ON_prompt_tokens": 3418,
+        "ON_minus_OFF_prompt_tokens": 989,
+        "ON_minus_OFF_prompt_fraction": 0.4071634417455743,
+        "ON_minus_OFF_remaining_context_tokens": -989,
+        "configured_context_limit_unchanged": true
+      },
+      {
+        "case": "tool-nested",
+        "all_three_rendered": true,
+        "same_original_request_except_option": true,
+        "standard_HF_and_optional_OFF_comparison_available": true,
+        "optional_OFF_and_ON_comparison_available": true,
+        "standard_HF_and_optional_OFF_token_identical": true,
+        "standard_prompt_tokens": 487,
+        "optional_OFF_prompt_tokens": 487,
+        "optional_OFF_and_ON_token_identical": false,
+        "optional_ON_prompt_tokens": 583,
+        "ON_minus_OFF_prompt_tokens": 96,
+        "ON_minus_OFF_prompt_fraction": 0.1971252566735113,
+        "ON_minus_OFF_remaining_context_tokens": -96,
+        "configured_context_limit_unchanged": true
+      }
+    ]
+  },
+  "transport_audit": {
+    "source_report_sha256": "15521ddf271a336f7c45e4d06a8fd76d063c38d913236dcf5d0896e862d85115",
+    "source_audit_sha256": "f2f67e4efff822ed1b5655fae2866ecb62c52976e104cec2805ea6b28cfd8ad6",
+    "counts": {
+      "statuses": {
+        "not_applicable": 27,
+        "compared": 32,
+        "no_payload": 2
+      },
+      "reasons": {
+        "input_only_mode_without_tool_output_protocol": 27,
+        "exact_transport": 32,
+        "no_emitted_or_returned_tool_payload": 2
+      },
+      "transport_compared_requests": 32,
+      "transport_preserved_requests": 32,
+      "transport_mismatched_requests": 0,
+      "emitted_calls_compared": 32
+    },
+    "stream_concurrency_counts": [
+      {
+        "stream": false,
+        "concurrency": 1,
+        "statuses": {
+          "not_applicable": 4,
+          "no_payload": 1,
+          "compared": 1
+        },
+        "transport_compared": 1,
+        "transport_preserved": 1
+      },
+      {
+        "stream": true,
+        "concurrency": 1,
+        "statuses": {
+          "not_applicable": 11,
+          "compared": 7,
+          "no_payload": 1
+        },
+        "transport_compared": 7,
+        "transport_preserved": 7
+      },
+      {
+        "stream": true,
+        "concurrency": 2,
+        "statuses": {
+          "not_applicable": 4,
+          "compared": 8
+        },
+        "transport_compared": 8,
+        "transport_preserved": 8
+      },
+      {
+        "stream": true,
+        "concurrency": 4,
+        "statuses": {
+          "not_applicable": 8,
+          "compared": 16
+        },
+        "transport_compared": 16,
+        "transport_preserved": 16
+      }
+    ],
+    "complete": true,
+    "all_compared_transports_preserved": true,
+    "cuda_initialized": false
+  },
+  "installed_optional_sources_sha256": {
+    "qwen_literal/tools.py": "745039c98e419d3d5d329e44023efcfa4d83e4a0531ae06bc0861b97c803f169",
+    "qwen_literal/tokenizer.py": "bd687bc87cc52527430ddfeba1de5f20d2f69335c9b0c93cfde2e902af466dc8",
+    "qwen_literal/typed_template.py": "a8e757453270a88d194bd4253b39d12bc127f5b5bb2d0feddf7a16d127d17649",
+    "qwen_literal/hooks.py": "89ee8e89e1dbb82accc5bccd10dc632015745c6c1ee3a1e2937e9f4a9a891d71",
+    "qwen_literal/renderer.py": "98693c910bbda83957f949c9fa80d402c4d7a0346e9c1224b3dd18ddcb840f16",
+    "qwen_literal/__init__.py": "18d0ce751d503f2dc0229c2a62ee24465aeb04c477dfd63ecd17849c282f09b1",
+    "qwen_literal_dgx-0.1.0.dist-info/entry_points.txt": "5364d5d298ff5a5785a73a309da1e0f21f03b3a8be7e7c8ca4e565b8f4ad5342",
+    "qwen_literal_dgx-0.1.0.dist-info/METADATA": "85161c48d6bf35b44c6b62bf91cc0abead7941d8722ba6efa8ede86a5034497a"
+  },
+  "restoration": {
+    "complete": true,
+    "health": 200,
+    "id_match": true,
+    "image_match": true,
+    "config_match": true,
+    "hostconfig_match": true,
+    "deadline_met": true
+  },
+  "restored_at_UTC": "2026-11-29T23:01:33.100629+00:00",
+  "limits": [
+    "Two waves per arm/concurrency; correlated greedy repetitions.",
+    "One steady observation per arm at each long input size.",
+    "Full screening and distinct-payload concurrent phase incomplete.",
+    "Transport fidelity does not imply correct copied model values.",
+    "Configured context ceiling unchanged; useful payload capacity can decrease."
+  ],
+  "final_health": {
+    "time": 1795993537.932202,
+    "health": 200,
+    "original_running": true,
+    "original_id_match": true,
+    "original_image_match": true
+  }
+}

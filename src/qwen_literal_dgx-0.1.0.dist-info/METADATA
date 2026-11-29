@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: qwen-literal-dgx
+Version: 0.1.0
+Summary: Explicit Qwen text and JSON tool argument encoding for vLLM 0.33

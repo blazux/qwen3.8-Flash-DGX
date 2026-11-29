@@ -3,3 +3,6 @@ scripts/
 *.md
 .git/
 results/
+**/__pycache__/
+**/*.pyc
+**/*.pyo

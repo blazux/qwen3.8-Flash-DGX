@@ -1,0 +1,20 @@
+name: Optional literal encoding regressions
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install jinja2 jsonschema referencing
+      - name: Check typed templates, schema guards and immutable inputs without a model
+        run: python3 -m unittest discover -s tests/issue31_literal_encoding -p 'test_*.py' -v

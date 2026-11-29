@@ -5,7 +5,8 @@
 #   loading (pread, chunked embedding copy, MTP name prefilter), 19 token identity and Responses output,
 #   20 isolate the MTP drafter from target auxiliary outputs, 21 schema-validated tool arguments,
 #   22 cover the served M-RoPE window in the target and MTP drafter, 23 dflash/DFlash2 drafter seam
-#   for Qwen4Exp (vllm#56088), 24 opt-in prefix boundaries, 25 stripped-EOS parser alignment.
+#   for Qwen4Exp (vllm#56088), 24 opt-in prefix boundaries, 25 stripped-EOS parser alignment,
+#   26 an optional text/JSON literal-encoding renderer (standard HF path unchanged).
 # Upstream now: 3 (vllm#50729), 7 (vllm#55557), 9 (vllm#52775),
 # 11 (vllm#55513), 16 (vllm#58720). Older bases remain in git history.
 #
@@ -142,3 +143,12 @@ LABEL dgx.prefix-boundaries="opt-in-v1"
 COPY src/parser_eos/ /opt/qwen-parser-eos/
 RUN python3 /opt/qwen-parser-eos/apply_patch.py ${SP}/vllm/parser/engine/token_id_scanner.py
 LABEL qwen38.parser-eos="stripped-drop-v1"
+
+# --- 26. Explicit text/JSON literal encoding option (#31) ---
+# The normal HF renderer and recipe stay unchanged. The dedicated renderer is
+# selected only with --tokenizer-mode qwen_literal; individual Chat requests
+# then enable chat_template_kwargs.literal_encoding=true.
+COPY src/qwen_literal/ ${SP}/qwen_literal/
+COPY src/qwen_literal_dgx-0.1.0.dist-info/ ${SP}/qwen_literal_dgx-0.1.0.dist-info/
+RUN python3 -c "import ast, pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('${SP}/qwen_literal').glob('*.py')]"
+LABEL qwen38.literal-encoding="opt-in-v1"

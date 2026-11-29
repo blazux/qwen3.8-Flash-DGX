@@ -1,0 +1,6 @@
+{
+  "source_repository": "nvidia/Qwen3.8-Flash-Next-NVFP4",
+  "artifact": "chat_template.jinja",
+  "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+  "purpose": "Independent canonical text-template oracle; full CPU suite also compares against the actual installed pinned tokenizer."
+}

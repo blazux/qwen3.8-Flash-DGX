@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "patch": 25,
+  "vllm": "0.33.0",
+  "model": "Jiunsong/SuperQwen3.8-Flash-Next-abliterated-NVFP4-DGX-Spark",
+  "held_configuration": {
+    "max_model_len": 500000,
+    "yarn_factor": 4,
+    "mtp_tokens": 3,
+    "kv_gib": 13,
+    "kv_dtype": "fp8_e4m3",
+    "mamba": "BF16",
+    "cmd_unchanged": true,
+    "env_unchanged": true,
+    "cpu_unchanged": true
+  },
+  "source_sha256": {
+    "before": "5800a7db3ab9dd505f9f6dbdcdcda5b98a4c530e4417d2e0dfadc3b53a7c972e",
+    "after": "c396de81414a28fa987dccc21cde5333b4ecf0d3b45c77b66773937bac16d191",
+    "patch": "710408da39bfdbb043de3bbfe574ed774201ca134411f1c76487418a8c87568a"
+  },
+  "cpu": {
+    "no_new_regressions": true,
+    "upstream": {
+      "total": 6038,
+      "passed": 6037,
+      "errors": 0,
+      "skipped": 0,
+      "same_failure_both_arms": [
+        "test_parser_engine.TestTruncatedToolOpenerStreamParity.test_content_around_unpromoted_tool_block_stays_ordered"
+      ]
+    },
+    "safe_output_methods": 67,
+    "literal_byte_fixtures": 21,
+    "author_schema": {
+      "total": 23,
+      "passed": 22,
+      "same_known_failure": "ArgumentSchema.test_namespace_uses_exact_offered_schema"
+    },
+    "schema_integration": 11,
+    "chat_compatibility": 10,
+    "new_scanner_and_guards": 150,
+    "new_real_tokenizer_checks": 145,
+    "responses_suite_passed_both_arms": true
+  },
+  "live": {
+    "passed": true,
+    "chat_requests": 11,
+    "raw_replays_match": true,
+    "json_control_passed": true,
+    "forced_tool_passed": true,
+    "a5": {
+      "generated_tokens": 502,
+      "same_generated_ids_as_reference": true,
+      "reference_content_chars": 0,
+      "candidate_content_chars": 268,
+      "stream_content_chars": 268,
+      "stream_nonstream_byte_equal": true
+    },
+    "a1": {
+      "generated_tokens": 88,
+      "same_generated_ids_as_reference": true,
+      "still_real_early_eos": true
+    },
+    "responses_benign_completed": true,
+    "responses_empty_generation_explicit_failure": true
+  },
+  "restoration": {
+    "complete": true,
+    "original_identity_image_config_hostconfig_verified": true,
+    "fresh_generation_passed": true,
+    "test_containers_remaining": 0,
+    "deadline_met": true,
+    "restored_utc": "2026-11-29T15:29:58.089491+00:00"
+  },
+  "limits": [
+    "This fixes emitted-data parsing, not actual premature generation EOS.",
+    "Controlled image derived from the exact original v0.33 image with only patch25; no full kernel rebuild.",
+    "Short live requests under the existing500k/YaRN configuration; no new500k retrieval, model-quality tournament or performance claim.",
+    "Two pre-existing CPU test failures are preserved and identified; not counted as passing."
+  ]
+}

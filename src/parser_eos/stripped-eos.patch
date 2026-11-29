@@ -1,0 +1,21 @@
+--- a/vllm/parser/engine/token_id_scanner.py
++++ b/vllm/parser/engine/token_id_scanner.py
+@@ -298,0 +299,18 @@
++
++        # A final EOS/DROP ID can be present although its spelling was
++        # removed by the serving detokenizer. Only accept exact text
++        # reconstruction after removing a trailing run of DROP terminals;
++        # never let an earlier ordinary-text lookalike steal their anchors.
++        # This does not infer a split for context-dependent decoding.
++        end = len(results)
++        while end and isinstance(results[end - 1], PreLexedTerminal):
++            if results[end - 1].terminal != DROP_TERMINAL:
++                break
++            end -= 1
++        if end < len(results):
++            visible = results[:end]
++            if self._join_decoded_text(visible) == delta_text:
++                return visible + [
++                    PreLexedTerminal(DROP_TERMINAL, item.token_id, "")
++                    for item in results[end:]
++                ]

@@ -1,0 +1,9 @@
+{
+  "description": "Preserve ordinary literal EOS spellings when trailing DROP token IDs have no visible text",
+  "upstream_source_sha256": "5800a7db3ab9dd505f9f6dbdcdcda5b98a4c530e4417d2e0dfadc3b53a7c972e",
+  "patched_source_sha256": "c396de81414a28fa987dccc21cde5333b4ecf0d3b45c77b66773937bac16d191",
+  "patch_sha256": "710408da39bfdbb043de3bbfe574ed774201ca134411f1c76487418a8c87568a",
+  "target": "vllm/parser/engine/token_id_scanner.py",
+  "source_version": "v0.33.0; identical scanner source in v0.34.0",
+  "sampling_changes": false
+}

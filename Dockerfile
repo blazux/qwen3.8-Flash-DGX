@@ -5,7 +5,7 @@
 #   loading (pread, chunked embedding copy, MTP name prefilter), 19 token identity and Responses output,
 #   20 isolate the MTP drafter from target auxiliary outputs, 21 schema-validated tool arguments,
 #   22 cover the served M-RoPE window in the target and MTP drafter, 23 dflash/DFlash2 drafter seam
-#   for Qwen4Exp (vllm#56088).
+#   for Qwen4Exp (vllm#56088), 24 opt-in prefix boundaries, 25 stripped-EOS parser alignment.
 # Upstream now: 3 (vllm#50729), 7 (vllm#55557), 9 (vllm#52775),
 # 11 (vllm#55513), 16 (vllm#58720). Older bases remain in git history.
 #
@@ -135,3 +135,10 @@ RUN cd ${SP} && patch --batch --forward --fuzz=0 -p1 < /tmp/qwen-parser-v033.pat
 COPY src/prefix_cache_boundaries/ /opt/dgx-prefix-boundaries/
 RUN python3 /opt/dgx-prefix-boundaries/apply_patch.py ${SP}/vllm/model_executor/layers/mamba/abstract.py
 LABEL dgx.prefix-boundaries="opt-in-v1"
+
+# --- 25. A hidden final EOS must not consume a literal spelling in the answer (#31) ---
+# Exact-source guard; preserves emitted bytes and channel boundaries without
+# changing generation, stop tokens, profiles or the model's genuine early EOS.
+COPY src/parser_eos/ /opt/qwen-parser-eos/
+RUN python3 /opt/qwen-parser-eos/apply_patch.py ${SP}/vllm/parser/engine/token_id_scanner.py
+LABEL qwen38.parser-eos="stripped-drop-v1"

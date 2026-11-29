@@ -128,6 +128,7 @@ With `published`, lower `CTX` if the engine reports a smaller KV ceiling.
 
 | Date | Change |
 | --- | --- |
+| 2026-11-29 | **Preserve answers containing literal EOS spellings.** Patch 25 fixes a parser alignment failure that could hide an already-generated answer, particularly without streaming. Genuine premature model EOS remains tracked in [#31](https://github.com/blazux/qwen3.8-Flash-DGX/issues/31). [Scope, rebuild and validation](docs/validation/ISSUE31-STRIPPED-EOS-20261129.md). |
 | 2026-11-15 | **Opt-in prefix-cache checkpoint workaround for vLLM 0.33.** [Configuration, cache-hit checks and validation limits](docs/PREFIX-CACHE-WORKAROUND.md). |
 | 2026-11-04 | **vLLM 0.33 and `mtp-fast` by default.** [Upgrade and measurements](#vllm-v033-upgrade). |
 | 2026-11-04 | **1M-context profiles.** `dflash-1m` and `mtp4-1m` passed retrieval at 990k. [Results and profile choice](#choosing-a-1m-context-profile). |

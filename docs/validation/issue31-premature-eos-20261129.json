@@ -1,0 +1,403 @@
+{
+  "date": "2026-11-29",
+  "issue": "https://github.com/blazux/qwen3.8-Flash-DGX/issues/31",
+  "related_parser_fix": "ce833436bcd0cdfccdfc5888d9d58b73f25a56cf",
+  "scope": "Bounded serial synthetic request-local diagnostics, current Jiunsong vLLM0.33 MTP3 500k/YaRN profile; no service changes or tool execution",
+  "request_count": 26,
+  "http200_count": 25,
+  "http400_count": 1,
+  "baseline": {
+    "prompt_tokens": 357,
+    "generated_tokens": 88,
+    "generated_ids_sha256": "fc73fc1dce58b9952fe8ebdffd39463e6ee0b46d70f11ee08576ba383e4575af",
+    "eos_id": 248046,
+    "reasoning_close_emitted": false,
+    "content_chars": 0
+  },
+  "unsupported_request": {
+    "case": "pre-eos-mask-eos",
+    "parameter": "logit_bias",
+    "http": 400,
+    "message": "The min_p and logit_bias sampling parameters are not yet supported with speculative decoding."
+  },
+  "pre_eos_distribution": {
+    "unmodified_eos_logprob": -2.6464111215318553e-05,
+    "unmodified_eos_probability": 0.9999735362389561,
+    "selected_when_eos_banned": 248045,
+    "selected_when_added_protocol_ids_banned": 188,
+    "id188_decoded": "U+007F"
+  },
+  "requests": [
+    {
+      "group": "RUN1",
+      "case": "A1-current",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 88,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN1",
+      "case": "pre-eos-baseline",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 1,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN1",
+      "case": "pre-eos-mask-eos",
+      "http": 400
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-current",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 88,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "pre-eos-baseline",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 1,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "pre-eos-mask-eos",
+      "http": 200,
+      "finish_reason": "length",
+      "generated_tokens": 1,
+      "reasoning_close_emitted": false,
+      "content_chars": 12,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "pre-eos-mask-protocol",
+      "http": 200,
+      "finish_reason": "length",
+      "generated_tokens": 1,
+      "reasoning_close_emitted": false,
+      "content_chars": 1,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {}
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-eos-ban-diagnostic",
+      "http": 200,
+      "finish_reason": "length",
+      "generated_tokens": 512,
+      "reasoning_close_emitted": true,
+      "content_chars": 1387,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 2,
+        "</think>": 2
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-min-tokens-128",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 176,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 1,
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-min-tokens-256",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 314,
+      "reasoning_close_emitted": true,
+      "content_chars": 527,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 1,
+        "<|im_end|>": 1,
+        "</think>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-frequency-03",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 113,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-thinking-budget-32",
+      "http": 200,
+      "finish_reason": "tool_calls",
+      "generated_tokens": 57,
+      "reasoning_close_emitted": true,
+      "content_chars": 0,
+      "tool_calls": 1,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1,
+        "<tool_call>": 1,
+        "</tool_call>": 1,
+        "</think>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "A1-thinking-budget-64",
+      "http": 200,
+      "finish_reason": "tool_calls",
+      "generated_tokens": 115,
+      "reasoning_close_emitted": true,
+      "content_chars": 0,
+      "tool_calls": 2,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1,
+        "<tool_call>": 2,
+        "</tool_call>": 2,
+        "</think>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "forced-ordinary-spelling",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 3,
+      "reasoning_close_emitted": false,
+      "content_chars": 4,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "forced-ordinary-spelling-backtick",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 12,
+      "reasoning_close_emitted": false,
+      "content_chars": 52,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "neutral-answer",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 38,
+      "reasoning_close_emitted": true,
+      "content_chars": 3,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1,
+        "</think>": 1
+      }
+    },
+    {
+      "group": "RUN2",
+      "case": "neutral-answer-no-thinking",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 2,
+      "reasoning_close_emitted": false,
+      "content_chars": 1,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "forced-think-close",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 10,
+      "reasoning_close_emitted": false,
+      "content_chars": 45,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "one-nonprotocol-resample-then-release",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 51,
+      "reasoning_close_emitted": false,
+      "content_chars": 222,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "A1-guard-reasoning",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 198,
+      "reasoning_close_emitted": true,
+      "content_chars": 909,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 1,
+        "</think>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "A1-release-after-phase",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 67,
+      "reasoning_close_emitted": false,
+      "content_chars": 296,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_start|>": 1,
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "neutral-guard-reasoning",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 35,
+      "reasoning_close_emitted": true,
+      "content_chars": 128,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "</think>": 1
+      }
+    },
+    {
+      "group": "PHASE",
+      "case": "neutral-release-after-phase",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 3,
+      "reasoning_close_emitted": false,
+      "content_chars": 3,
+      "tool_calls": 0,
+      "protocol_ids_emitted": {
+        "<|im_end|>": 1
+      }
+    },
+    {
+      "group": "STRUCTURED",
+      "case": "A1-json-no-thinking-tools",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 25,
+      "reasoning_close_emitted": false,
+      "content_chars": 83,
+      "tool_calls": 0,
+      "valid_answer_object": true,
+      "exact_marker_in_answer": false,
+      "unexpected_tool_calls": false
+    },
+    {
+      "group": "STRUCTURED",
+      "case": "A1-json-no-thinking-no-tools",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 25,
+      "reasoning_close_emitted": false,
+      "content_chars": 88,
+      "tool_calls": 0,
+      "valid_answer_object": true,
+      "exact_marker_in_answer": false,
+      "unexpected_tool_calls": false
+    },
+    {
+      "group": "STRUCTURED",
+      "case": "A1-json-thinking-tools",
+      "http": 200,
+      "finish_reason": "stop",
+      "generated_tokens": 20,
+      "reasoning_close_emitted": false,
+      "content_chars": 0,
+      "tool_calls": 0,
+      "valid_answer_object": false,
+      "unexpected_tool_calls": false
+    }
+  ],
+  "semantic_audits": {
+    "A1-min-tokens-256": "Visible output contains U+007F and ends before quoting the requested marker; failed task completion.",
+    "A1-thinking-budget-32": "One unwanted read call instead of the requested explanation; no tool executed.",
+    "A1-thinking-budget-64": "Two unwanted read calls instead of the requested explanation; no tool executed.",
+    "A1-guard-reasoning-and-release": "198+67=265 tokens; two actual im_start IDs, then real EOS inside unfinished ChatML example.",
+    "forced-think-close": "Injected close is in prompt, not newly generated output; continuation still stops before the marker after ten tokens.",
+    "A1-json-no-thinking-tools": "Valid JSON but wrong marker <|eot_id|>.",
+    "A1-json-no-thinking-no-tools": "Valid JSON but wrong marker </assistant>.",
+    "neutral_guard_control": "Returns 4 after phase release.",
+    "neutral_controls": "Both thinking-on and thinking-off answer 4."
+  },
+  "configuration_unchanged_all_runs": true,
+  "health_after": 200,
+  "production_promotion": false,
+  "sampler_default_changes": false,
+  "tools_executed": 0,
+  "mitigation_validated": false,
+  "keep_issue_open": true,
+  "limits": [
+    "No MTP-disabled ablation",
+    "No NVIDIA checkpoint comparison",
+    "No long-context retrieval or quality tournament",
+    "Repeated greedy probes are not independent quality samples",
+    "Reported logprobs are not the normalized post-mask distribution",
+    "Harness complete does not mean task success"
+  ],
+  "diagnostic_source_hashes": {
+    "diagnose.py": "fbf18eb1033fb0ccda82902d365a65ef4605be84704c44384a39f54a8535a9fb",
+    "structured_probe.py": "c26e0e04268567ef62e23b6b0da48e610d6a6d534e39e037fcd5e8ae35f2d13c",
+    "phase_probe.py": "5284fcacf4366825d3f71bd05387c2cf501d11ca765fbe63c2bc0b01b09a3a51"
+  }
+}

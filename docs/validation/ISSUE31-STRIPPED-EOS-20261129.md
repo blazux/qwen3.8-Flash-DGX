@@ -97,6 +97,10 @@ a missing continuation after an actual premature EOS. The principal trigger
 still produces that separate generation-side failure in the reference.
 Keep [issue31](https://github.com/blazux/qwen3.8-Flash-DGX/issues/31) open.
 
+The subsequent [generation-side diagnostics](ISSUE31-PREMATURE-EOS-20261129.md)
+test EOS masks, reasoning budgets and constrained output separately. None
+established a task-faithful correction for the genuine premature stop.
+
 These are deterministic parser/protocol checks and short synthetic live probes,
 not a model-quality tournament, long-session guarantee or throughput comparison.
 No general failure rate is inferred from repeated fixed prompts.

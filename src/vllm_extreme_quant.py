@@ -63,79 +63,169 @@ def _shape_ok_for_online(out_features: int, in_features: int, mode: str) -> bool
     return False
 
 
-def _make_online_method(mode: str, *, prebuild_draft_vocab: bool = False):
-    """Instantiate vLLM's online FP8 PTPC or NVFP4 W4A16 linear method."""
+def _prebuild_draft_vocab_head(layer: nn.Module) -> None:
+    """If VLLM_MTP_DRAFT_VOCAB is active, slice & quantize the reduced draft head
+    BEFORE target lm_head frees its BF16 weight."""
+    dv_path = os.environ.get("VLLM_MTP_DRAFT_VOCAB", "").strip()
+    if not dv_path or layer.weight.dtype not in (torch.bfloat16, torch.float16):
+        return
+    import numpy as np
+    from vllm.model_executor.kernels.linear import init_nvfp4_linear_kernel
+    from vllm.model_executor.layers.quantization.online.lm_head import _quantize_nvfp4
+
+    w = layer.weight.data
+    vocab = int(getattr(layer, "org_vocab_size", w.shape[0]))
+    ids = torch.from_numpy(np.load(dv_path).astype(np.int64)).to(w.device)
+    ids = ids[(ids >= 0) & (ids < vocab)]
+    wk = w.index_select(0, ids).contiguous()
+    dv_quant = os.environ.get("VLLM_MTP_DRAFT_VOCAB_QUANT", "").strip().lower()
+    if dv_quant == "nvfp4":
+        packed, scales, gscale = _quantize_nvfp4(wk)
+        qmod = nn.Module()
+        qmod.weight = nn.Parameter(packed, requires_grad=False)
+        qmod.weight_scale = nn.Parameter(scales, requires_grad=False)
+        qmod.weight_global_scale = nn.Parameter(gscale, requires_grad=False)
+        qmod.output_size_per_partition = int(wk.shape[0])
+        qmod.input_size_per_partition = int(wk.shape[1])
+        qmod.params_dtype = wk.dtype
+        qkern = init_nvfp4_linear_kernel(use_a16=True)
+        qkern.process_weights_after_loading(qmod)
+        layer._dv_prebuilt = (ids, (qmod, qkern, wk.dtype), vocab)
+        layer._dv_qmod_ref = qmod  # discoverable by b12x_warmup
+        logger.info(
+            "extreme_quant: prebuilt reduced draft head (nvfp4, %d rows, %.0f MiB) before quantizing target lm_head",
+            ids.numel(),
+            (packed.nbytes + scales.nbytes) / (1 << 20),
+        )
+    else:
+        layer._dv_prebuilt = (ids, wk, vocab)
+        logger.info(
+            "extreme_quant: prebuilt reduced draft head (%s, %d rows, %.0f MiB) before quantizing target lm_head",
+            wk.dtype,
+            ids.numel(),
+            wk.nbytes / (1 << 20),
+        )
+    del wk
+
+
+def _make_online_method(
+    mode: str,
+    weight_shape: tuple[int, int],
+    dtype: torch.dtype,
+    *,
+    prebuild_draft_vocab: bool = False,
+):
+    """Instantiate a standalone LinearMethodBase for online FP8 PTPC or NVFP4 W4A16.
+
+    Intentionally subclasses LinearMethodBase (not OnlineLinearBase) so vLLM's
+    online_quantization_timing_context does not assert layer.quant_config is not None
+    on unquantized BF16 layers like GatedResidual, ParallelLMHead, and MTP linears.
+    """
+    from vllm.model_executor.layers.linear import LinearMethodBase
+    from vllm.model_executor.utils import replace_parameter
+
+    if mode == "nvfp4":
+        from vllm.model_executor.kernels.linear import init_nvfp4_linear_kernel
+        from vllm.model_executor.layers.quantization.online.lm_head import _quantize_nvfp4
+
+        class _ExtremeNvfp4A16Method(LinearMethodBase):
+            def __init__(self) -> None:
+                self.kernel = None
+
+            def create_weights(self, *args, **kwargs):
+                raise NotImplementedError("weights are created before method swap")
+
+            def process_weights_after_loading(self, layer: nn.Module) -> None:
+                if getattr(layer, "_extreme_quant_done", False):
+                    return
+                if prebuild_draft_vocab:
+                    _prebuild_draft_vocab_head(layer)
+                packed, scales, global_scale = _quantize_nvfp4(layer.weight.data)
+                replace_parameter(layer, "weight", packed)
+                replace_parameter(layer, "weight_scale", scales)
+                replace_parameter(layer, "weight_global_scale", global_scale)
+                self.kernel = init_nvfp4_linear_kernel(use_a16=True)
+                self.kernel.process_weights_after_loading(layer)
+                layer._extreme_quant_done = True
+
+            def apply(
+                self,
+                layer: nn.Module,
+                x: torch.Tensor,
+                bias: torch.Tensor | None = None,
+            ) -> torch.Tensor:
+                return self.kernel.apply_weights(layer, x, bias)
+
+        return _ExtremeNvfp4A16Method()
+
+    # mode == "fp8" (per-output-channel static weight scale + dynamic per-token activation)
+    from vllm.model_executor.kernels.linear import init_fp8_linear_kernel
+    from vllm.model_executor.kernels.linear.scaled_mm import MarlinFP8ScaledMMLinearKernel
     from vllm.model_executor.layers.quantization.online.fp8 import (
-        Fp8PtpcOnlineLinearMethod,
+        _fp8_channel_scale,
+        _fp8_quant_per_channel,
     )
-    from vllm.model_executor.layers.quantization.online.lm_head import (
-        _LMHeadNvfp4Method,
-        _quantize_nvfp4,
+    from vllm.model_executor.layers.quantization.utils.quant_utils import (
+        kFp8DynamicTokenSym,
+        kFp8StaticChannelSym,
+        weight_amax,
     )
 
-    base_cls = Fp8PtpcOnlineLinearMethod if mode == "fp8" else _LMHeadNvfp4Method
+    # Temporarily set linear_backend='auto' for PTPC FP8 so --linear-backend=b12x
+    # (which only implements block-FP8 and static tensor-FP8) falls back cleanly
+    # to CutlassFP8ScaledMMLinearKernel while keeping b12x for block-FP8 & NVFP4.
+    from vllm.config import get_current_vllm_config_or_none
+    _vcfg = get_current_vllm_config_or_none()
+    _saved_lb = None
+    if _vcfg is not None and _vcfg.kernel_config.linear_backend == "b12x":
+        _saved_lb = _vcfg.kernel_config.linear_backend
+        _vcfg.kernel_config.linear_backend = "auto"
+    try:
+        fp8_linear = init_fp8_linear_kernel(
+            activation_quant_key=kFp8DynamicTokenSym,
+            weight_quant_key=kFp8StaticChannelSym,
+            weight_shape=weight_shape,
+            input_dtype=dtype,
+            out_dtype=dtype,
+            module_name="_ExtremeFp8PtpcMethod",
+        )
+    finally:
+        if _saved_lb is not None and _vcfg is not None:
+            _vcfg.kernel_config.linear_backend = _saved_lb
+    if isinstance(fp8_linear, MarlinFP8ScaledMMLinearKernel):
+        return None
 
-    if not prebuild_draft_vocab:
-        if mode == "nvfp4":
-            class _SafeNvfp4OnlineMethod(_LMHeadNvfp4Method):
-                def process_weights_after_loading(self, layer: nn.Module) -> None:
-                    if getattr(layer, "_already_called_process_weights_after_loading", False):
-                        return
-                    super().process_weights_after_loading(layer)
-                    layer._already_called_process_weights_after_loading = True
+    class _ExtremeFp8PtpcMethod(LinearMethodBase):
+        def __init__(self, kernel) -> None:
+            self.fp8_linear = kernel
 
-            return _SafeNvfp4OnlineMethod()
-        return base_cls()
+        def create_weights(self, *args, **kwargs):
+            raise NotImplementedError("weights are created before method swap")
 
-    # Target lm_head wrapper: if VLLM_MTP_DRAFT_VOCAB is active, slice & quantize the
-    # reduced draft vocabulary head BEFORE target lm_head replaces its BF16 weight.
-    class _TargetLMHeadOnlineMethod(base_cls):
         def process_weights_after_loading(self, layer: nn.Module) -> None:
-            if getattr(layer, "_already_called_process_weights_after_loading", False):
+            if getattr(layer, "_extreme_quant_done", False):
                 return
-            dv_path = os.environ.get("VLLM_MTP_DRAFT_VOCAB", "").strip()
-            if dv_path and layer.weight.dtype in (torch.bfloat16, torch.float16):
-                import numpy as np
-                from vllm.model_executor.kernels.linear import init_nvfp4_linear_kernel
+            if prebuild_draft_vocab:
+                _prebuild_draft_vocab_head(layer)
+            layer.input_scale = None
+            w = layer.weight.data
+            amax = weight_amax(w, dim=-1, keepdim=True)
+            weight_scale = _fp8_channel_scale(amax)
+            qweight = _fp8_quant_per_channel(w, weight_scale)
+            replace_parameter(layer, "weight", qweight.t())
+            replace_parameter(layer, "weight_scale", weight_scale)
+            self.fp8_linear.process_weights_after_loading(layer)
+            layer._extreme_quant_done = True
 
-                w = layer.weight.data
-                vocab = int(getattr(layer, "org_vocab_size", w.shape[0]))
-                ids = torch.from_numpy(np.load(dv_path).astype(np.int64)).to(w.device)
-                ids = ids[(ids >= 0) & (ids < vocab)]
-                wk = w.index_select(0, ids).contiguous()
-                dv_quant = os.environ.get("VLLM_MTP_DRAFT_VOCAB_QUANT", "").strip().lower()
-                if dv_quant == "nvfp4":
-                    packed, scales, gscale = _quantize_nvfp4(wk)
-                    qmod = nn.Module()
-                    qmod.weight = nn.Parameter(packed, requires_grad=False)
-                    qmod.weight_scale = nn.Parameter(scales, requires_grad=False)
-                    qmod.weight_global_scale = nn.Parameter(gscale, requires_grad=False)
-                    qmod.output_size_per_partition = int(wk.shape[0])
-                    qmod.input_size_per_partition = int(wk.shape[1])
-                    qmod.params_dtype = wk.dtype
-                    qkern = init_nvfp4_linear_kernel(use_a16=True)
-                    qkern.process_weights_after_loading(qmod)
-                    layer._dv_prebuilt = (ids, (qmod, qkern, wk.dtype), vocab)
-                    layer._dv_qmod_ref = qmod  # discoverable by b12x_warmup
-                    logger.info(
-                        "extreme_quant: prebuilt reduced draft head (nvfp4, %d rows, %.0f MiB) before quantizing target lm_head",
-                        ids.numel(),
-                        (packed.nbytes + scales.nbytes) / (1 << 20),
-                    )
-                else:
-                    layer._dv_prebuilt = (ids, wk, vocab)
-                    logger.info(
-                        "extreme_quant: prebuilt reduced draft head (%s, %d rows, %.0f MiB) before quantizing target lm_head",
-                        wk.dtype,
-                        ids.numel(),
-                        wk.nbytes / (1 << 20),
-                    )
-                del wk
+        def apply(
+            self,
+            layer: nn.Module,
+            x: torch.Tensor,
+            bias: torch.Tensor | None = None,
+        ) -> torch.Tensor:
+            return self.fp8_linear.apply_weights(layer, x, bias)
 
-            super().process_weights_after_loading(layer)
-            layer._already_called_process_weights_after_loading = True
-
-    return _TargetLMHeadOnlineMethod()
+    return _ExtremeFp8PtpcMethod(fp8_linear)
 
 
 def _install_online_method_on_linear(layer: nn.Module, mode: str) -> bool:
@@ -156,32 +246,14 @@ def _install_online_method_on_linear(layer: nn.Module, mode: str) -> bool:
     if w.dtype not in (torch.bfloat16, torch.float16):
         return False
 
-    method = _make_online_method(mode)
-    # Match OnlineLinearBase.__init__ attributes + fp8 kernel setup without re-allocating weight.
-    method.input_dtype = w.dtype
-    method.out_dtype = w.dtype
-    if mode == "fp8":
-        from vllm.model_executor.kernels.linear import init_fp8_linear_kernel
-        from vllm.model_executor.kernels.linear.scaled_mm import (
-            MarlinFP8ScaledMMLinearKernel,
+    method = _make_online_method(mode, (out_f, in_f), w.dtype)
+    if method is None:
+        logger.warning(
+            "extreme_quant: skipping %s on %s (no suitable kernel)",
+            mode, getattr(layer, "prefix", "?"),
         )
+        return False
 
-        method.fp8_linear = init_fp8_linear_kernel(
-            activation_quant_key=method.activation_quant_key,
-            weight_quant_key=method.weight_quant_key,
-            weight_shape=w.shape,
-            input_dtype=w.dtype,
-            out_dtype=w.dtype,
-            module_name=method.__class__.__name__,
-        )
-        if isinstance(method.fp8_linear, MarlinFP8ScaledMMLinearKernel):
-            logger.warning(
-                "extreme_quant: skipping FP8 PTPC on %s (only Marlin W8A16 available)",
-                getattr(layer, "prefix", "?"),
-            )
-            return False
-
-    # Ensure layer has output/input partition attrs expected by NVFP4/FP8 kernels.
     if not hasattr(layer, "output_size_per_partition"):
         layer.output_size_per_partition = out_f
     if not hasattr(layer, "input_size_per_partition"):
@@ -190,6 +262,84 @@ def _install_online_method_on_linear(layer: nn.Module, mode: str) -> bool:
         layer.params_dtype = w.dtype
     layer.quant_method = method
     return True
+
+
+# ---------------------------------------------------------------------------
+# Hybrid Block-FP8 dispatch: B12x for decode (M <= max_m) + Cutlass for prefill (M > max_m)
+# Zero extra weight memory: both kernels read the exact same F8_E4M3 weight & F32 scale_inv.
+# ---------------------------------------------------------------------------
+def make_hybrid_b12x_cutlass_block_fp8_method(fp8_cfg):
+    from vllm.model_executor.kernels.linear.scaled_mm.b12x import (
+        B12xFp8BlockScaledMMKernel,
+    )
+    from vllm.model_executor.kernels.linear.scaled_mm.cutlass import (
+        CutlassFp8BlockScaledMMKernel,
+    )
+    from vllm.model_executor.layers.quantization.fp8 import Fp8LinearMethod
+
+    max_m = _env_int("VLLM_FP8_B12X_MAX_M", 64)
+
+    class _DecodeOnlyB12xWarmupProxy:
+        def __init__(self, kernel, limit: int) -> None:
+            self._kernel = kernel
+            self._limit = limit
+
+        def get_b12x_warmup_unit(self, layer, token_counts, output_dtype):
+            decode_counts = tuple(t for t in token_counts if t <= self._limit)
+            if not decode_counts:
+                decode_counts = (1, 4)
+            return self._kernel.get_b12x_warmup_unit(layer, decode_counts, output_dtype)
+
+    class HybridB12xCutlassBlockFp8Method(Fp8LinearMethod):
+        def __init__(self, quant_config):
+            super().__init__(quant_config)
+            self._b12x_kernel = None
+            self._cutlass_kernel = None
+            self._max_m = max_m
+
+        def create_weights(self, layer, *args, **kwargs):
+            super().create_weights(layer, *args, **kwargs)
+            cfg = getattr(self.fp8_linear, "config", None)
+            if cfg is not None:
+                ok_b12x, _ = B12xFp8BlockScaledMMKernel.is_supported()
+                can_b12x, _ = B12xFp8BlockScaledMMKernel.can_implement(cfg) if ok_b12x else (False, None)
+                ok_cut, _ = CutlassFp8BlockScaledMMKernel.is_supported()
+                can_cut, _ = CutlassFp8BlockScaledMMKernel.can_implement(cfg) if ok_cut else (False, None)
+                if can_b12x and can_cut:
+                    self._b12x_kernel = (
+                        self.fp8_linear
+                        if isinstance(self.fp8_linear, B12xFp8BlockScaledMMKernel)
+                        else B12xFp8BlockScaledMMKernel(cfg)
+                    )
+                    self._cutlass_kernel = (
+                        self.fp8_linear
+                        if isinstance(self.fp8_linear, CutlassFp8BlockScaledMMKernel)
+                        else CutlassFp8BlockScaledMMKernel(cfg)
+                    )
+
+        def process_weights_after_loading(self, layer: nn.Module) -> None:
+            super().process_weights_after_loading(layer)
+            if self._b12x_kernel is not None:
+                # Both B12x and Cutlass block-FP8 keep [N, K] F8_E4M3 + [N/128, K/128] F32;
+                # register decode-only b12x warmup so prefill shapes stay on Cutlass.
+                layer.b12x_warmup_provider = _DecodeOnlyB12xWarmupProxy(
+                    self._b12x_kernel, self._max_m
+                )
+
+        def apply(
+            self,
+            layer: nn.Module,
+            x: torch.Tensor,
+            bias: torch.Tensor | None = None,
+        ) -> torch.Tensor:
+            if self._b12x_kernel is not None and self._cutlass_kernel is not None:
+                m = x.numel() // x.shape[-1] if x.numel() > 0 else 0
+                if m <= self._max_m:
+                    return self._b12x_kernel.apply_weights(layer, x, bias)
+                return self._cutlass_kernel.apply_weights(layer, x, bias)
+            return super().apply(layer, x, bias)
+
+    return HybridB12xCutlassBlockFp8Method(fp8_cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -379,11 +529,11 @@ def apply_model() -> None:
     from vllm.models.qwen4_exp.nvidia import model as m_mod
 
     if lm_mode and not getattr(m_mod.Qwen4ExpForCausalLM, "_extreme_lm_patched", False):
-        cls = m_mod.Qwen4ExpForCausalLM
-        orig_init = cls.__init__
+        lm_cls = m_mod.Qwen4ExpForCausalLM
+        orig_lm_init = lm_cls.__init__
 
-        def __init__(self, *, vllm_config, prefix: str = "") -> None:
-            orig_init(self, vllm_config=vllm_config, prefix=prefix)
+        def _lm_init(self, *, vllm_config, prefix: str = "") -> None:
+            orig_lm_init(self, vllm_config=vllm_config, prefix=prefix)
             head = getattr(self, "lm_head", None)
             if head is not None and getattr(head, "weight", None) is not None:
                 from vllm.model_executor.layers.vocab_parallel_embedding import (
@@ -394,44 +544,36 @@ def apply_model() -> None:
                     torch.float16,
                 ):
                     dtype = head.weight.dtype
-                    method = _make_online_method(lm_mode, prebuild_draft_vocab=True)
-                    method.input_dtype = dtype
-                    method.out_dtype = dtype
-                    if lm_mode == "fp8":
-                        from vllm.model_executor.kernels.linear import init_fp8_linear_kernel
-                        method.fp8_linear = init_fp8_linear_kernel(
-                            activation_quant_key=method.activation_quant_key,
-                            weight_quant_key=method.weight_quant_key,
-                            weight_shape=head.weight.shape,
-                            input_dtype=dtype,
-                            out_dtype=dtype,
-                            module_name=method.__class__.__name__,
-                        )
-                    head.output_size_per_partition = int(head.weight.shape[0])
-                    head.input_size_per_partition = int(head.weight.shape[1])
-                    head.params_dtype = dtype
-                    head.quant_method = method
-                    logger.info(
-                        "extreme_quant: target lm_head (%d x %d) -> online %s",
-                        head.weight.shape[0], head.weight.shape[1], lm_mode,
+                    shape = (int(head.weight.shape[0]), int(head.weight.shape[1]))
+                    method = _make_online_method(
+                        lm_mode, shape, dtype, prebuild_draft_vocab=True
                     )
+                    if method is not None:
+                        head.output_size_per_partition = shape[0]
+                        head.input_size_per_partition = shape[1]
+                        head.params_dtype = dtype
+                        head.quant_method = method
+                        logger.info(
+                            "extreme_quant: target lm_head (%d x %d) -> online %s",
+                            shape[0], shape[1], lm_mode,
+                        )
 
-        cls.__init__ = __init__
-        cls._extreme_lm_patched = True
+        lm_cls.__init__ = _lm_init
+        lm_cls._extreme_lm_patched = True
 
     if embed_fp8 and not getattr(m_mod.Qwen4ExpModel, "_extreme_embed_patched", False):
-        cls = m_mod.Qwen4ExpModel
-        orig_init = cls.__init__
+        emb_cls = m_mod.Qwen4ExpModel
+        orig_emb_init = emb_cls.__init__
 
-        def __init__(self, *, vllm_config, prefix: str = "") -> None:
-            orig_init(self, vllm_config=vllm_config, prefix=prefix)
+        def _emb_init(self, *, vllm_config, prefix: str = "") -> None:
+            orig_emb_init(self, vllm_config=vllm_config, prefix=prefix)
             emb = getattr(self, "embed_tokens", None)
             if emb is not None and getattr(emb, "weight", None) is not None:
                 emb.quant_method = _make_fp8_embed_method()
                 logger.info("extreme_quant: embed_tokens -> online FP8")
 
-        cls.__init__ = __init__
-        cls._extreme_embed_patched = True
+        emb_cls.__init__ = _emb_init
+        emb_cls._extreme_embed_patched = True
 
     if side_extra_mode:
         from vllm.models.qwen4_exp.nvidia import ple_layer as ple_mod
@@ -496,10 +638,35 @@ def apply_model() -> None:
 
 
 def apply_mtp() -> None:
+    from dataclasses import replace as _dc_replace
+    from vllm.models.qwen4_exp.nvidia import mtp as mtp_mod
+
+    # Target MoE is NVFP4 (supports moe_backend=b12x / flashinfer_b12x), whereas
+    # NVIDIA's MTP drafter layer uses FP8 MoE, whose oracle raises on b12x.
+    # Always allow b12x on target while falling back cleanly to auto on FP8 MTP.
+    if hasattr(mtp_mod, "_make_draft_vllm_config") and not getattr(
+        mtp_mod, "_extreme_draft_cfg_patched", False
+    ):
+        orig_make_draft = mtp_mod._make_draft_vllm_config
+
+        def _wrapped_make_draft_vllm_config(*args, **kwargs):
+            draft_cfg = orig_make_draft(*args, **kwargs)
+            kc = getattr(draft_cfg, "kernel_config", None)
+            if kc is not None and getattr(kc, "moe_backend", None) in ("b12x", "flashinfer_b12x"):
+                draft_moe = os.environ.get("VLLM_MTP_FP8_MOE_BACKEND", "auto").strip() or "auto"
+                draft_cfg.kernel_config = _dc_replace(kc, moe_backend=draft_moe)
+                logger.info(
+                    "extreme_quant: MTP FP8 MoE backend fallback %s -> %s (target keeps %s)",
+                    kc.moe_backend, draft_moe, kc.moe_backend,
+                )
+            return draft_cfg
+
+        mtp_mod._make_draft_vllm_config = _wrapped_make_draft_vllm_config
+        mtp_mod._extreme_draft_cfg_patched = True
+
     mtp_mode = _norm_mode("VLLM_MTP_DENSE_QUANT")
     if not mtp_mode:
         return
-    from vllm.models.qwen4_exp.nvidia import mtp as mtp_mod
 
     cls = mtp_mod.Qwen4ExpMultiTokenPredictor
     if getattr(cls, "_extreme_mtp_patched", False):

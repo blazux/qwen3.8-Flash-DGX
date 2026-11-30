@@ -131,6 +131,16 @@ def _patch(cfg_cls) -> None:
                             st, prefix,
                         )
                     return make_block_fp8_to_nvfp4_method(fp8_cfg)
+            if os.environ.get("VLLM_FP8_HYBRID_DISPATCH", "0").strip().lower() in ("1", "true", "yes"):
+                from vllm_extreme_quant import make_hybrid_b12x_cutlass_block_fp8_method
+                st = self.__dict__.setdefault("_hybrid_disp_count", 0) + 1
+                self.__dict__["_hybrid_disp_count"] = st
+                if st in (1, 100, 200):
+                    logger.info(
+                        "fp8 hybrid (b12x decode + cutlass prefill): %d fused modules dispatched so far (e.g. %s)",
+                        st, prefix,
+                    )
+                return make_hybrid_b12x_cutlass_block_fp8_method(fp8_cfg)
             st = self.__dict__.get("_fp8_stats")
             if st and st["fp8"] in (1, 50, 100, 150, 192, 200):
                 logger.info("fp8 hybrid: %d fused modules dispatched to Fp8LinearMethod so far (e.g. %s)", st["fp8"], prefix)

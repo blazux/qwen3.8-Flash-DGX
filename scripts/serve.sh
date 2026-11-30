@@ -103,6 +103,24 @@ MTP="${MTP:-2}"
 MTP_DRAFT_QUANT="${MTP_DRAFT_QUANT:-}"
 FLASHINFER_AUTOTUNE="${FLASHINFER_AUTOTUNE:-0}"
 PLE_PREFETCH="${PLE_PREFETCH:-1}"
+PLE_CACHE_MB="${PLE_CACHE_MB:-0}"
+MOE_BACKEND="${MOE_BACKEND:-}"
+LINEAR_BACKEND="${LINEAR_BACKEND:-}"
+KERNEL_CONFIG="${KERNEL_CONFIG:-}"
+B12X_MOE_A16="${B12X_MOE_A16:-0}"
+LANGUAGE_MODEL_ONLY="${LANGUAGE_MODEL_ONLY:-0}"
+TARGET_LM_HEAD_QUANT="${TARGET_LM_HEAD_QUANT:-}"
+HC_QUANT="${HC_QUANT:-}"
+MTP_DENSE_QUANT="${MTP_DENSE_QUANT:-}"
+SIDE_EXTRA_QUANT="${SIDE_EXTRA_QUANT:-}"
+SIDE_FP8_TO_NVFP4="${SIDE_FP8_TO_NVFP4:-0}"
+SIDE_NVFP4_SKIP_SUBSTRS="${SIDE_NVFP4_SKIP_SUBSTRS:-}"
+EMBED_FP8="${EMBED_FP8:-0}"
+MOE_TOPK_OVERRIDE="${MOE_TOPK_OVERRIDE:-0}"
+SPEC_REJECTION_METHOD="${SPEC_REJECTION_METHOD:-}"
+FLY_WINDOW="${FLY_WINDOW:-}"
+FLY_ENTROPY_THRESHOLD="${FLY_ENTROPY_THRESHOLD:-}"
+BREAKABLE_CUDAGRAPH="${BREAKABLE_CUDAGRAPH:-}"
 BATCH_TOKENS="${BATCH_TOKENS:-8192}"
 case "$BATCH_TOKENS" in 0*|*[!0-9]*) echo "!! BATCH_TOKENS must be a positive integer"; exit 1 ;; esac
 DRAFT_MODEL="${DRAFT_MODEL:-}"
@@ -286,6 +304,12 @@ case "$MTP_DRAFT_QUANT" in
     ;;
   *) echo "!! MTP_DRAFT_QUANT must be fp8 or nvfp4"; exit 1 ;;
 esac
+SPEC_EXTRA_JSON=""
+if [ -n "$SPEC_REJECTION_METHOD" ]; then
+  SPEC_EXTRA_JSON=",\"rejection_sample_method\":\"$SPEC_REJECTION_METHOD\""
+  [ -n "$FLY_WINDOW" ] && SPEC_EXTRA_JSON="${SPEC_EXTRA_JSON},\"fly_window_size\":${FLY_WINDOW}"
+  [ -n "$FLY_ENTROPY_THRESHOLD" ] && SPEC_EXTRA_JSON="${SPEC_EXTRA_JSON},\"fly_entropy_threshold\":${FLY_ENTROPY_THRESHOLD}"
+fi
 if [ -n "$DRAFT_MODEL" ]; then
   DRAFT_ENV=(-e VLLM_USE_V2_MODEL_RUNNER=1)  # init_speculator: dflash is a V2-runner path
   DRAFT_HOST=""
@@ -301,16 +325,16 @@ if [ -n "$DRAFT_MODEL" ]; then
   fi
   DRAFT_IN="/hf/hub/models--${DRAFT_MODEL//\//--}/snapshots/$(basename "$DRAFT_HOST")"
   if [ "$YARN" != 0 ]; then
-    SPEC=(--speculative-config "{\"method\":\"dflash\",\"model\":\"$DRAFT_IN\",\"num_speculative_tokens\":${DRAFT_TOKENS},\"max_model_len\":${CTX}}")
+    SPEC=(--speculative-config "{\"method\":\"dflash\",\"model\":\"$DRAFT_IN\",\"num_speculative_tokens\":${DRAFT_TOKENS},\"max_model_len\":${CTX}${SPEC_EXTRA_JSON}}")
   else
-    SPEC=(--speculative-config "{\"method\":\"dflash\",\"model\":\"$DRAFT_IN\",\"num_speculative_tokens\":${DRAFT_TOKENS}}")
+    SPEC=(--speculative-config "{\"method\":\"dflash\",\"model\":\"$DRAFT_IN\",\"num_speculative_tokens\":${DRAFT_TOKENS}${SPEC_EXTRA_JSON}}")
   fi
   echo ">> DRAFT_MODEL $DRAFT_MODEL replaces the MTP head (MTP=$MTP ignored); speculative config: method=dflash, $DRAFT_TOKENS draft tokens"
 elif [ "$MTP" != 0 ]; then
   if [ "$YARN" != 0 ]; then
-    SPEC=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP},\"max_model_len\":${CTX}${MTP_QUANT_JSON}}")
+    SPEC=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP},\"max_model_len\":${CTX}${MTP_QUANT_JSON}${SPEC_EXTRA_JSON}}")
   else
-    SPEC=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP}${MTP_QUANT_JSON}}")
+    SPEC=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP}${MTP_QUANT_JSON}${SPEC_EXTRA_JSON}}")
   fi
 fi
 
@@ -426,6 +450,24 @@ fi
 AUTOTUNE_ARGS=(--no-enable-flashinfer-autotune)
 [ "$FLASHINFER_AUTOTUNE" = 1 ] && AUTOTUNE_ARGS=()
 
+EXTREME_ENV=()
+EXTREME_ARGS=()
+[ "${PLE_CACHE_MB:-0}" != 0 ] && EXTREME_ENV+=(-e "VLLM_PLE_MMAP_CACHE_MB=$PLE_CACHE_MB")
+[ "$B12X_MOE_A16" = 1 ] && EXTREME_ENV+=(-e VLLM_B12X_MOE_FP4_FORCE_A16=1)
+[ -n "$TARGET_LM_HEAD_QUANT" ] && EXTREME_ENV+=(-e "VLLM_TARGET_LM_HEAD_QUANT=$TARGET_LM_HEAD_QUANT")
+[ -n "$HC_QUANT" ] && EXTREME_ENV+=(-e "VLLM_HC_QUANT=$HC_QUANT")
+[ -n "$MTP_DENSE_QUANT" ] && EXTREME_ENV+=(-e "VLLM_MTP_DENSE_QUANT=$MTP_DENSE_QUANT")
+[ -n "$SIDE_EXTRA_QUANT" ] && EXTREME_ENV+=(-e "VLLM_SIDE_EXTRA_QUANT=$SIDE_EXTRA_QUANT")
+[ "$SIDE_FP8_TO_NVFP4" = 1 ] && EXTREME_ENV+=(-e VLLM_SIDE_FP8_TO_NVFP4=1)
+[ -n "$SIDE_NVFP4_SKIP_SUBSTRS" ] && EXTREME_ENV+=(-e "VLLM_SIDE_NVFP4_SKIP_SUBSTRS=$SIDE_NVFP4_SKIP_SUBSTRS")
+[ "$EMBED_FP8" = 1 ] && EXTREME_ENV+=(-e VLLM_EMBED_FP8=1)
+[ "${MOE_TOPK_OVERRIDE:-0}" != 0 ] && EXTREME_ENV+=(-e "VLLM_MOE_TOPK_OVERRIDE=$MOE_TOPK_OVERRIDE")
+[ -n "$BREAKABLE_CUDAGRAPH" ] && EXTREME_ENV+=(-e "VLLM_USE_BREAKABLE_CUDAGRAPH=$BREAKABLE_CUDAGRAPH")
+[ -n "$MOE_BACKEND" ] && EXTREME_ARGS+=(--moe-backend "$MOE_BACKEND")
+[ -n "$LINEAR_BACKEND" ] && EXTREME_ARGS+=(--linear-backend "$LINEAR_BACKEND")
+[ -n "$KERNEL_CONFIG" ] && EXTREME_ARGS+=(--kernel-config "$KERNEL_CONFIG")
+[ "$LANGUAGE_MODEL_ONLY" = 1 ] && EXTREME_ARGS+=(--language-model-only)
+
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 # If docker run itself fails (port already bound, ...) do not leave a Created container behind.
 trap 'rc=$?; [ $rc -ne 0 ] && docker rm -f "$NAME" >/dev/null 2>&1; exit $rc' EXIT
@@ -441,7 +483,7 @@ docker run -d --name "$NAME" --restart unless-stopped \
   -e VLLM_PLE_MMAP_PREFETCH="$PLE_PREFETCH" \
   -e VLLM_QSA_EXACT_TOPK="$EXACT_TOPK" "${DETENV[@]}" \
   -e VLLM_USE_FLASHINFER_SAMPLER=1 -e VLLM_ALLOW_LONG_MAX_MODEL_LEN="$ALLOW_LONG" \
-  "${HYBRID_ENV[@]}" "${DRAFT_ENV[@]}" \
+  "${HYBRID_ENV[@]}" "${DRAFT_ENV[@]}" "${EXTREME_ENV[@]}" \
   "${DOCKER_ARGS[@]}" "${SPLIT_ENV[@]}" \
   "$IMAGE" \
   "$SNAP_IN" --served-model-name "$SERVED_MODEL_NAME" \
@@ -449,7 +491,7 @@ docker run -d --name "$NAME" --restart unless-stopped \
     --max-model-len "$CTX" --max-num-seqs "$SEQS" --gpu-memory-utilization "$GPU_MEM" \
     $PC_ARG --enable-prompt-tokens-details --enable-chunked-prefill --max-num-batched-tokens "$BATCH_TOKENS" \
     $CC \
-    "${AUTOTUNE_ARGS[@]}" \
+    "${AUTOTUNE_ARGS[@]}" "${EXTREME_ARGS[@]}" \
     --kv-cache-dtype "$KV_DTYPE" ${KV_CACHE_MEM:+--kv-cache-memory-bytes "$KV_CACHE_MEM"} \
     "${SSM_ARGS[@]}" \
     "${OVR_ARGS[@]}" "${LOGARGS[@]}" $EXTRA \

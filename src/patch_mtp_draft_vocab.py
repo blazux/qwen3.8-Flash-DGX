@@ -31,42 +31,49 @@ def _dv_compute_logits(self, hidden_states: torch.Tensor, spec_step_idx: int = 0
         import numpy as _np
 
         head = self.lm_head  # the target's lm_head, shared in by the proposer
-        w = head.weight
-        ids = torch.from_numpy(_np.load(_dv_os.environ["VLLM_MTP_DRAFT_VOCAB"]).astype(_np.int64))
-        ids = ids.to(w.device)
-        vocab = int(getattr(self.logits_processor, "org_vocab_size", w.shape[0]))
-        ids = ids[(ids >= 0) & (ids < vocab)]
-        wk = w.index_select(0, ids).contiguous()
-        quant_mode = _dv_os.environ.get("VLLM_MTP_DRAFT_VOCAB_QUANT", "").strip().lower()
-        if quant_mode == "nvfp4" and w.dtype in (torch.bfloat16, torch.float16):
-            from vllm.model_executor.layers.quantization.online.lm_head import _quantize_nvfp4
-            from vllm.model_executor.kernels.linear import init_nvfp4_linear_kernel
-
-            packed, scales, gscale = _quantize_nvfp4(wk)
-            qmod = torch.nn.Module()
-            qmod.weight = torch.nn.Parameter(packed, requires_grad=False)
-            qmod.weight_scale = torch.nn.Parameter(scales, requires_grad=False)
-            qmod.weight_global_scale = torch.nn.Parameter(gscale, requires_grad=False)
-            qmod.output_size_per_partition = int(wk.shape[0])
-            qmod.input_size_per_partition = int(wk.shape[1])
-            qmod.params_dtype = wk.dtype
-            qkern = init_nvfp4_linear_kernel(use_a16=True)
-            qkern.process_weights_after_loading(qmod)
-            st = self._dv_state = (ids, (qmod, qkern, wk.dtype), vocab)
-            _dv_logger.info(
-                "MTP reduced draft vocabulary (nvfp4): %d of %d rows (%.0f -> %.0f MiB per draft step)",
-                ids.numel(), vocab,
-                w.shape[0] * w.shape[1] * w.element_size() / 2**20,
-                (packed.nbytes + scales.nbytes) / 2**20,
-            )
+        prebuilt = getattr(head, "_dv_prebuilt", None)
+        if prebuilt is not None:
+            st = self._dv_state = prebuilt
+            if isinstance(prebuilt[1], tuple):
+                self._dv_qmod_ref = prebuilt[1][0]
         else:
-            st = self._dv_state = (ids, wk, vocab)
-            _dv_logger.info(
-                "MTP reduced draft vocabulary: %d of %d rows (%.0f -> %.0f MiB per draft step)",
-                ids.numel(), vocab,
-                w.shape[0] * w.shape[1] * w.element_size() / 2**20,
-                wk.numel() * wk.element_size() / 2**20,
-            )
+            w = head.weight
+            ids = torch.from_numpy(_np.load(_dv_os.environ["VLLM_MTP_DRAFT_VOCAB"]).astype(_np.int64))
+            ids = ids.to(w.device)
+            vocab = int(getattr(self.logits_processor, "org_vocab_size", w.shape[0]))
+            ids = ids[(ids >= 0) & (ids < vocab)]
+            wk = w.index_select(0, ids).contiguous()
+            quant_mode = _dv_os.environ.get("VLLM_MTP_DRAFT_VOCAB_QUANT", "").strip().lower()
+            if quant_mode == "nvfp4" and w.dtype in (torch.bfloat16, torch.float16):
+                from vllm.model_executor.layers.quantization.online.lm_head import _quantize_nvfp4
+                from vllm.model_executor.kernels.linear import init_nvfp4_linear_kernel
+
+                packed, scales, gscale = _quantize_nvfp4(wk)
+                qmod = torch.nn.Module()
+                qmod.weight = torch.nn.Parameter(packed, requires_grad=False)
+                qmod.weight_scale = torch.nn.Parameter(scales, requires_grad=False)
+                qmod.weight_global_scale = torch.nn.Parameter(gscale, requires_grad=False)
+                qmod.output_size_per_partition = int(wk.shape[0])
+                qmod.input_size_per_partition = int(wk.shape[1])
+                qmod.params_dtype = wk.dtype
+                qkern = init_nvfp4_linear_kernel(use_a16=True)
+                qkern.process_weights_after_loading(qmod)
+                self._dv_qmod_ref = qmod
+                st = self._dv_state = (ids, (qmod, qkern, wk.dtype), vocab)
+                _dv_logger.info(
+                    "MTP reduced draft vocabulary (nvfp4): %d of %d rows (%.0f -> %.0f MiB per draft step)",
+                    ids.numel(), vocab,
+                    w.shape[0] * w.shape[1] * w.element_size() / 2**20,
+                    (packed.nbytes + scales.nbytes) / 2**20,
+                )
+            else:
+                st = self._dv_state = (ids, wk, vocab)
+                _dv_logger.info(
+                    "MTP reduced draft vocabulary: %d of %d rows (%.0f -> %.0f MiB per draft step)",
+                    ids.numel(), vocab,
+                    w.shape[0] * w.shape[1] * w.element_size() / 2**20,
+                    wk.numel() * wk.element_size() / 2**20,
+                )
     ids, wk, vocab = st
     if isinstance(wk, tuple):
         qmod, qkern, in_dtype = wk

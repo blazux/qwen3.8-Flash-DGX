@@ -43,6 +43,7 @@ Install: the Dockerfile copies this file next to vllm and appends
 
 from __future__ import annotations
 
+import ctypes
 import glob
 import json
 import logging
@@ -102,6 +103,62 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+_PLE_CACHE_LIB: ctypes.CDLL | None = None
+_PLE_CACHE_LIB_TRIED = False
+
+
+def _load_ple_cache_lib() -> ctypes.CDLL | None:
+    """Load the compiled C++ compact PLE row-cache library if present."""
+    global _PLE_CACHE_LIB, _PLE_CACHE_LIB_TRIED
+    if _PLE_CACHE_LIB_TRIED:
+        return _PLE_CACHE_LIB
+    _PLE_CACHE_LIB_TRIED = True
+    candidates = []
+    env_path = os.environ.get("VLLM_PLE_MMAP_CACHE_LIB", "").strip()
+    if env_path:
+        candidates.append(env_path)
+    candidates.extend([
+        "/opt/llm/ple_cache/_ple_cache.so",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "_ple_cache.so"),
+    ])
+    for path in candidates:
+        if path and os.path.isfile(path):
+            try:
+                lib = ctypes.CDLL(path)
+                lib.ple_cache_create.argtypes = [
+                    ctypes.POINTER(ctypes.c_void_p),
+                    ctypes.POINTER(ctypes.c_int64),
+                    ctypes.c_int,
+                    ctypes.c_int64,
+                    ctypes.c_int64,
+                    ctypes.c_int,
+                    ctypes.c_int64,
+                    ctypes.c_int,
+                ]
+                lib.ple_cache_create.restype = ctypes.c_void_p
+                lib.ple_cache_destroy.argtypes = [ctypes.c_void_p]
+                lib.ple_cache_destroy.restype = None
+                lib.ple_cache_capacity_rows.argtypes = [ctypes.c_void_p]
+                lib.ple_cache_capacity_rows.restype = ctypes.c_int64
+                lib.ple_cache_capacity_bytes.argtypes = [ctypes.c_void_p]
+                lib.ple_cache_capacity_bytes.restype = ctypes.c_int64
+                lib.ple_cache_gather_direct.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_void_p,
+                    ctypes.c_int,
+                    ctypes.c_void_p,
+                    ctypes.POINTER(ctypes.c_int64),
+                    ctypes.POINTER(ctypes.c_int64),
+                ]
+                lib.ple_cache_gather_direct.restype = ctypes.c_int
+                _PLE_CACHE_LIB = lib
+                logger.info("PLE mmap: loaded native C++ row cache library %s", path)
+                return lib
+            except Exception as exc:
+                logger.warning("PLE mmap: failed to load %s: %s", path, exc)
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # safetensors header parsing (no dependency on the safetensors package: we need
 # raw file offsets, which its Python API does not expose)
@@ -157,6 +214,102 @@ class MmapPleTable:
             self.rows_total += rows
         self.pool = ThreadPoolExecutor(max_workers=max(1, int(workers)))
         self.fast_rows = _env_int("VLLM_PLE_MMAP_FAST_ROWS", 512)
+        self._cpp_lib: ctypes.CDLL | None = None
+        self._cpp_handle: int | None = None
+        self._init_cpp_cache(workers=max(1, int(workers)))
+
+    def _init_cpp_cache(self, workers: int) -> None:
+        cache_mb = _env_int("VLLM_PLE_MMAP_CACHE_MB", 0)
+        if cache_mb <= 0:
+            return
+        lib = _load_ple_cache_lib()
+        if lib is None:
+            logger.warning(
+                "PLE mmap: VLLM_PLE_MMAP_CACHE_MB=%d requested but _ple_cache.so not found",
+                cache_mb,
+            )
+            return
+        n_shards = len(self.mm)
+        ptrs = (ctypes.c_void_p * n_shards)()
+        rows = (ctypes.c_int64 * n_shards)()
+        for i, mm in enumerate(self.mm):
+            if mm is not None:
+                ptrs[i] = mm.ctypes.data
+                rows[i] = int(mm.shape[0])
+            else:
+                ptrs[i] = 0
+                rows[i] = 0
+        handle = lib.ple_cache_create(
+            ptrs,
+            rows,
+            n_shards,
+            self.shard_size,
+            self.rows_total,
+            self.row_bytes,
+            int(cache_mb) * (1 << 20),
+            workers,
+        )
+        if handle:
+            self._cpp_lib = lib
+            self._cpp_handle = int(handle)
+            cap_rows = lib.ple_cache_capacity_rows(handle)
+            cap_bytes = lib.ple_cache_capacity_bytes(handle)
+            logger.info(
+                "PLE mmap: compact 4-way row cache active: %d rows (%.1f MiB; ~%.1f GiB page-cache equiv), %d C++ workers",
+                cap_rows,
+                cap_bytes / (1 << 20),
+                (cap_rows * 4096) / (1 << 30),
+                workers,
+            )
+
+    def __del__(self) -> None:
+        handle = getattr(self, "_cpp_handle", None)
+        lib = getattr(self, "_cpp_lib", None)
+        if handle and lib is not None:
+            try:
+                lib.ple_cache_destroy(handle)
+            except Exception:
+                pass
+            self._cpp_handle = None
+
+    @property
+    def has_cpp_cache(self) -> bool:
+        return self._cpp_handle is not None and self._cpp_lib is not None
+
+    def gather_direct_into(self, ids: np.ndarray, out: np.ndarray) -> bool:
+        """Gather arbitrary 1D int64 `ids` straight into `out` via the C++ 4-way cache.
+        Returns True if handled by the C++ path, False if unavailable."""
+        if self._cpp_handle is None or self._cpp_lib is None:
+            return False
+        import time as _time
+
+        ids_c = np.ascontiguousarray(ids, dtype=np.int64).reshape(-1)
+        n = int(ids_c.size)
+        if n == 0:
+            return True
+        hits = ctypes.c_int64(0)
+        misses = ctypes.c_int64(0)
+        t0 = _time.perf_counter()
+        rc = self._cpp_lib.ple_cache_gather_direct(
+            self._cpp_handle,
+            ids_c.ctypes.data,
+            n,
+            out.ctypes.data,
+            ctypes.byref(hits),
+            ctypes.byref(misses),
+        )
+        dt = _time.perf_counter() - t0
+        if rc != 0:
+            raise IndexError(
+                f"PLE row id out of range in C++ gather (count={n}, rows_total={self.rows_total})"
+            )
+        _STATS["gather_ms"] += dt * 1e3
+        _STATS["rows"] += n
+        _STATS["bytes"] += int(misses.value) * self.row_bytes
+        _STATS["cache_hits"] += int(hits.value)
+        _STATS["cache_misses"] += int(misses.value)
+        _prom_add(gather_s=dt, rows=n, bytes=int(misses.value) * self.row_bytes)
+        return True
 
     def _gather_unique_into(self, uniq: np.ndarray, out: np.ndarray) -> None:
         """Gather already-unique, sorted 1D int64 row ids directly into ``out``."""
@@ -221,6 +374,9 @@ class MmapPleTable:
 
     def gather_unique_into(self, uniq: np.ndarray, out: np.ndarray) -> None:
         """Gather already-unique, sorted int64 ids directly into ``out`` and record stats."""
+        if self.has_cpp_cache:
+            self.gather_direct_into(uniq, out)
+            return
         import time as _time
 
         t0 = _time.perf_counter()
@@ -379,6 +535,33 @@ class _MmapNgramEmbedding(nn.Module):
             t1 = _time.perf_counter()
             ids_np = ids.detach().numpy().reshape(-1)
 
+        # Direct C++ compact-cache path for decode-sized batches: skip np.unique,
+        # inverse H2D copy, and GPU scatter completely (one async H2D copy).
+        if table.has_cpp_cache and n_ids <= 1024:
+            t2 = _time.perf_counter()
+            buf = self._pinned_buf(n_ids, table.row_bytes) if ids.device.type == "cuda" else None
+            if buf is not None:
+                table.gather_direct_into(ids_np, buf[:n_ids].numpy())
+                t3 = _time.perf_counter()
+                dev = buf[:n_ids].to(ids.device, non_blocking=True)
+                ev = getattr(self, "_h2d_done_event", None)
+                if ev is None:
+                    ev = torch.cuda.Event()
+                    self._h2d_done_event = ev
+                ev.record(torch.cuda.current_stream(ids.device))
+            else:
+                rows = np.empty((n_ids, table.row_bytes), dtype=np.uint8)
+                table.gather_direct_into(ids_np, rows)
+                t3 = _time.perf_counter()
+                dev = torch.from_numpy(rows).to(ids.device)
+            out = dev.view(table.torch_dtype)
+            t4 = _time.perf_counter()
+            _STATS["wait_ms"] += wait_s * 1e3
+            _STATS["dedup_ms"] += (t2 - t1) * 1e3
+            _STATS["stage_ms"] += (t4 - t3) * 1e3
+            _prom_add(gpu_wait_s=wait_s, dedup_s=t2 - t1, stage_s=t4 - t3)
+            return out.reshape(*ids.shape, self.embedding_dim)
+
         # Single dedup on CPU; gather directly into the pinned staging buffer
         # (no second np.unique, no intermediate host array copy).
         uniq, inverse = np.unique(ids_np, return_inverse=True)
@@ -514,7 +697,8 @@ _REGISTRY: dict[str, nn.Module] = {}
 #   stage_ms   pinned-buffer copy, launching the H2D copy and the GPU-side expansion
 # op_ms - wait_ms is what the lookup itself costs the step.
 _STATS = {"calls": 0, "op_ms": 0.0, "gather_ms": 0.0, "rows": 0, "bytes": 0,
-          "wait_ms": 0.0, "dedup_ms": 0.0, "stage_ms": 0.0}
+          "wait_ms": 0.0, "dedup_ms": 0.0, "stage_ms": 0.0,
+          "cache_hits": 0, "cache_misses": 0}
 
 # The same numbers as monotonic Prometheus counters, so the table's behaviour is
 # visible on a dashboard instead of only in the log line below (which is windowed,
@@ -655,17 +839,25 @@ def _stats_log() -> None:
         return
     # The prefix up to "MiB read" is unchanged, for anything that already parses it.
     n = s["calls"]
+    cache_tot = s["cache_hits"] + s["cache_misses"]
+    cache_str = (
+        f", cache {100.0 * s['cache_hits'] / cache_tot:.1f}% ({s['cache_hits']}/{cache_tot})"
+        if cache_tot > 0
+        else ""
+    )
     logger.info(
         "PLE mmap stats (last %.0fs): %d ops, op %.0f ms total (%.2f ms/op), "
         "gather %.0f ms total (%.2f ms/op), %d rows, %.1f MiB read, "
-        "gpu-wait %.2f ms/op, host %.2f ms/op (dedup %.2f, gather %.2f, stage %.2f)",
+        "gpu-wait %.2f ms/op, host %.2f ms/op (dedup %.2f, gather %.2f, stage %.2f)%s",
         elapsed, n, s["op_ms"], s["op_ms"] / n,
         s["gather_ms"], s["gather_ms"] / n,
         s["rows"], s["bytes"] / 2**20,
         s["wait_ms"] / n, max(0.0, s["op_ms"] - s["wait_ms"]) / n,
         s["dedup_ms"] / n, s["gather_ms"] / n, s["stage_ms"] / n,
+        cache_str,
     )
-    s.update(calls=0, op_ms=0.0, gather_ms=0.0, rows=0, bytes=0, wait_ms=0.0, dedup_ms=0.0, stage_ms=0.0)
+    s.update(calls=0, op_ms=0.0, gather_ms=0.0, rows=0, bytes=0,
+             wait_ms=0.0, dedup_ms=0.0, stage_ms=0.0, cache_hits=0, cache_misses=0)
 
 
 _OP_NAME_IDS = "ple_mmap_lookup_ids"
@@ -837,20 +1029,25 @@ class _MmapNgramEmbeddingDevice(_MmapNgramEmbedding):
 
         prev_h2d_ev = self._h2d_done_event
 
-        def _bg_gather() -> tuple[int, int, float, float]:
+        use_direct = table.has_cpp_cache and n_ids <= 1024
+
+        def _bg_gather() -> tuple[int, int, float, float, bool]:
             # Wait only for compute_ngram_ids + D2H copy (not for Layer 0!).
             ts = _time.perf_counter()
             ev_d2h.synchronize()
             if prev_h2d_ev is not None:
                 prev_h2d_ev.synchronize()
             wait_s = _time.perf_counter() - ts
+            if use_direct:
+                table.gather_direct_into(ids_view.numpy(), rows_buf[:n_ids].numpy())
+                return n_ids, n_ids, wait_s, 0.0, True
             t1 = _time.perf_counter()
             uniq, inverse = np.unique(ids_view.numpy(), return_inverse=True)
             dedup_s = _time.perf_counter() - t1
             u = int(uniq.size)
             table.gather_unique_into(uniq, rows_buf[:u].numpy())
             inv_buf[:n_ids].numpy()[:] = inverse
-            return u, n_ids, wait_s, dedup_s
+            return u, n_ids, wait_s, dedup_s, False
 
         fut = self._prefetch_exec.submit(_bg_gather)
         self._pending_prefetch = ("async", fut, rows_buf, inv_buf, ngram_ids.shape, t_start)
@@ -874,17 +1071,27 @@ class _MmapNgramEmbeddingDevice(_MmapNgramEmbedding):
         if table is None:
             output.zero_()
             return True
-        u, n_ids, wait_s, dedup_s = fut.result()
+        u, n_ids, wait_s, dedup_s, is_direct = fut.result()
         t3 = _time.perf_counter()
-        dev = rows_buf[:u].to(output.device, non_blocking=True)
-        inv = inv_buf[:n_ids].to(output.device, non_blocking=True)
-        ev = self._h2d_done_event
-        if ev is None:
-            ev = torch.cuda.Event()
-            self._h2d_done_event = ev
-        ev.record(torch.cuda.current_stream(output.device))
-        expanded = dev.view(table.torch_dtype)[inv].reshape(*ids_shape, self.embedding_dim)
-        output.copy_(expanded.reshape(output.shape[0], -1).to(output.dtype))
+        if is_direct:
+            dev = rows_buf[:n_ids].to(output.device, non_blocking=True)
+            ev = self._h2d_done_event
+            if ev is None:
+                ev = torch.cuda.Event()
+                self._h2d_done_event = ev
+            ev.record(torch.cuda.current_stream(output.device))
+            expanded = dev.view(table.torch_dtype).reshape(*ids_shape, self.embedding_dim)
+            output.copy_(expanded.reshape(output.shape[0], -1).to(output.dtype))
+        else:
+            dev = rows_buf[:u].to(output.device, non_blocking=True)
+            inv = inv_buf[:n_ids].to(output.device, non_blocking=True)
+            ev = self._h2d_done_event
+            if ev is None:
+                ev = torch.cuda.Event()
+                self._h2d_done_event = ev
+            ev.record(torch.cuda.current_stream(output.device))
+            expanded = dev.view(table.torch_dtype)[inv].reshape(*ids_shape, self.embedding_dim)
+            output.copy_(expanded.reshape(output.shape[0], -1).to(output.dtype))
         stage_s = _time.perf_counter() - t3
         op_s = _time.perf_counter() - t_start
         _STATS["wait_ms"] += wait_s * 1e3

@@ -135,3 +135,19 @@ RUN cd ${SP} && patch --batch --forward --fuzz=0 -p1 < /tmp/qwen-parser-v033.pat
 COPY src/prefix_cache_boundaries/ /opt/dgx-prefix-boundaries/
 RUN python3 /opt/dgx-prefix-boundaries/apply_patch.py ${SP}/vllm/model_executor/layers/mamba/abstract.py
 LABEL dgx.prefix-boundaries="opt-in-v1"
+
+# --- 25. Native C++17 compact 4-way PLE row cache (VLLM_PLE_MMAP_CACHE_MB > 0) ---
+COPY src/ple_cache_ext.cpp /opt/llm/ple_cache/ple_cache_ext.cpp
+RUN g++ -O3 -std=c++17 -shared -fPIC -pthread \
+    /opt/llm/ple_cache/ple_cache_ext.cpp -o /opt/llm/ple_cache/_ple_cache.so \
+ && ls -lh /opt/llm/ple_cache/_ple_cache.so
+
+# --- 26. Opt-in extreme GB10/SM121 online quant & MoE hooks (vllm_extreme_quant.py) ---
+# Inert unless VLLM_TARGET_LM_HEAD_QUANT / VLLM_HC_QUANT / VLLM_MTP_DENSE_QUANT /
+# VLLM_SIDE_EXTRA_QUANT / VLLM_SIDE_FP8_TO_NVFP4 / VLLM_EMBED_FP8 / VLLM_MOE_TOPK_OVERRIDE are set.
+COPY src/vllm_extreme_quant.py ${SP}/vllm_extreme_quant.py
+RUN printf '\n\n# --- qwen38-flash-dgx: opt-in extreme HC quant ---\nfrom vllm_extreme_quant import apply_hyperconnection as _eq_hc\n_eq_hc()\n' >> ${PKG}/hyperconnection.py \
+ && printf '\n\n# --- qwen38-flash-dgx: opt-in extreme model quant/MoE ---\nfrom vllm_extreme_quant import apply_model as _eq_model\n_eq_model()\n' >> ${PKG}/model.py \
+ && printf '\n\n# --- qwen38-flash-dgx: opt-in extreme MTP dense quant ---\nfrom vllm_extreme_quant import apply_mtp as _eq_mtp\n_eq_mtp()\n' >> ${PKG}/mtp.py \
+ && python3 -c "import ast; [ast.parse(open(p).read()) for p in ('${PKG}/hyperconnection.py','${PKG}/model.py','${PKG}/mtp.py','${SP}/vllm_extreme_quant.py')]; print('vllm_extreme_quant wired OK')"
+LABEL qwen38.extreme=1

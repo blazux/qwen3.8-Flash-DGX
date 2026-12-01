@@ -43,6 +43,9 @@ shared network, use an authenticated gateway or set vLLM's `--api-key`. See
 | What you need | Profile |
 | --- | --- |
 | General serving up to 500k tokens | `default` / `mtp-fast` |
+| Fastest solo & long-context decode at 500k (text-only, Marlin W4A16 MoE + online NVFP4/FP8 + C++ PLE cache) | `extreme-fast` |
+| Cold-prefill & 4x-batch priority at 500k (text-only, FlashInfer Cutlass MoE + online NVFP4/FP8 + C++ PLE cache) | `extreme-max` |
+| 100% lossless text-only at 500k (C++ PLE cache + NVFP4 MTP, zero target-weight changes) | `extreme-lossless` |
 | Faster greedy and sampled solo decode near 1M | `dflash-1m` |
 | More shared KV capacity at 1M | `mtp4-1m` |
 | Shorter interruptions to active streams during long prefills | `shared` |
@@ -84,6 +87,47 @@ See the [port notes and workload measurements](docs/VLLM-033.md).
 
 After updating the checkout, run `./flash setup`, then `./flash serve` to
 recreate the container. Existing prepared hybrid checkpoints can be reused.
+
+## GB10 extreme optimization profiles
+
+For text-only workloads on a single GB10 at **500k context** (`909,509` FP8 KV
+tokens), three opt-in profiles in `profiles/` build on `mtp-fast` using image
+`qwen38-flash-dgx:v0.33-extreme`:
+
+- **`extreme-fast`** *(recommended daily driver)*: `MOE_BACKEND=marlin` (W4A16
+  BF16-activation MoE), per-quant kernel routing (`b12x` for NVFP4 W4A16 +
+  Cutlass for Block-FP8 side layers), online NVFP4 on target `lm_head` / 97
+  HyperConnections / PLE `kv_proj` / MTP dense layers, online FP8 `embed_tokens`,
+  `--language-model-only`, and a native C++17 compact 4-way CLOCK PLE row cache
+  (`2048` MiB cap → 8.39M rows ≈ 32 GiB OS page-cache equivalent, ~4.2 µs warm
+  decode gather).
+- **`extreme-max`** *(cold-prefill priority)*: Same as `extreme-fast` with the
+  stock `FLASHINFER_CUTLASS` W4A4 MoE backend to preserve peak cold long-context
+  prefill speed.
+- **`extreme-lossless`** *(100% lossless)*: C++ PLE row cache + NVFP4 MTP dense/head
+  + `--language-model-only` with stock MoE and zero target-weight quantization.
+
+Measured on a single DGX Spark (NVIDIA GB10, `sm_121a`, exact code tokens,
+`tg128`, cold prefix):
+
+| Workload (500k ctx, `tg128`) | `mtp-fast` baseline | `extreme-fast` (`marlin`) | `extreme-max` (`cutlass`) |
+| --- | ---: | ---: | ---: |
+| Batch `1x` (`pp1024`) | 54.2 tok/s (`596 ms` TTFT) | **67.1–69.0 tok/s** (`526–534 ms`) | 63.0 tok/s (`513 ms`) |
+| Batch `2x` (`pp1024`) | 85.7 tok/s | **99.5–104.5 tok/s** | 92.0 tok/s |
+| Batch `4x` (`pp1024`) | 125.4 tok/s | **130.5–146.4 tok/s** | 142.7 tok/s |
+| `pp32768 / tg128` | 52.0 tok/s (`pp 3,110`) | **62.7 tok/s** (`pp 2,798`) | 61.6 tok/s (`pp 3,065`) |
+| `pp65536 / tg128` | 49.2 tok/s (`pp 3,282`) | **63.6 tok/s** (`pp 2,812`) | 58.7 tok/s (`pp 3,081`) |
+| `pp131072 / tg128` | 50.2 tok/s (`pp 3,177`) | **64.8 tok/s** (`pp 2,732`) | — |
+| `pp200000 / tg128` | 52.2 tok/s (`pp 3,081`) | **62.3 tok/s** (`pp 2,664`) | — |
+| Peak unified memory | 106.40 GB | **102.81 GB** (−3.59 GB) | 104.55 GB (−1.85 GB) |
+
+`extreme-fast` passed 6/6 on `bench_tool_json.py` and 6/6 (0 tool errors) on
+`bench_swe_micro.py`, with no drop in MTP draft acceptance (`3.02–3.22`).
+
+```bash
+./flash setup extreme-fast
+./flash serve extreme-fast
+```
 
 ## Choosing a 1M-context profile
 
@@ -128,6 +172,7 @@ With `published`, lower `CTX` if the engine reports a smaller KV ceiling.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-01 | **GB10 extreme optimization profiles (`extreme-fast`, `extreme-max`, `extreme-lossless`).** Native C++17 PLE row cache, Marlin W4A16 MoE, per-quant `b12x`/Cutlass routing, and online NVFP4/FP8 quantization (+20–29% decode, −3.6 GB peak memory at 500k context). [Details and benchmarks](#gb10-extreme-optimization-profiles). |
 | 2026-11-15 | **Opt-in prefix-cache checkpoint workaround for vLLM 0.33.** [Configuration, cache-hit checks and validation limits](docs/PREFIX-CACHE-WORKAROUND.md). |
 | 2026-11-04 | **vLLM 0.33 and `mtp-fast` by default.** [Upgrade and measurements](#vllm-v033-upgrade). |
 | 2026-11-04 | **1M-context profiles.** `dflash-1m` and `mtp4-1m` passed retrieval at 990k. [Results and profile choice](#choosing-a-1m-context-profile). |

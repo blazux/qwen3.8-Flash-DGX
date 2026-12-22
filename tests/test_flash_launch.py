@@ -35,7 +35,7 @@ if args[:2] == ["image", "inspect"]:
     if "-f" in args:
         label = args[args.index("-f") + 1]
         print(Path(os.environ["FAKE_SPLIT_CAP"]).read_text() if "dgx.prefix-boundaries" in label
-              else cap.read_text() if "qwen38.dflash" in label else "v0.33")
+              else cap.read_text() if "qwen38.dflash" in label else "v0.35")
 elif args[0] == "build":
     cap.write_text("1")
     Path(os.environ["FAKE_SPLIT_CAP"]).write_text("opt-in-v1")

@@ -6,11 +6,12 @@ import tempfile
 import unittest
 from math import lcm
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-ORIGINAL = HERE/'fixtures/prefix_cache/abstract_v033.py'
+ORIGINAL = HERE/'fixtures/prefix_cache/abstract_v035.py'
 spec = importlib.util.spec_from_file_location('patcher', ROOT/'src/prefix_cache_boundaries/apply_patch.py')
 patcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(patcher)
@@ -37,14 +38,17 @@ class CheckpointPatchTests(unittest.TestCase):
             path.write_bytes(ORIGINAL.read_bytes())
             patcher.apply(path)
             tree = ast.parse(path.read_text())
-        func = next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='get_mamba_prefill_checkpoint_alignment')
+        funcs = [n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_get_mamba_checkpoint_alignment_info','get_mamba_prefill_checkpoint_alignment')]
         class Layer:
+            requires_grid_checkpoint_alignment = False
             def __init__(self, alignment): self.alignment=alignment
-            def get_prefill_checkpoint_alignment(self): return self.alignment
+            def get_cache_checkpoint_alignment(self): return self.alignment
         namespace={'os':os,'VllmConfig':object,'MambaBase':object,'lcm':lcm,
-                   'get_layers_from_vllm_config':lambda config,kind:config}
-        exec(compile(ast.Module(body=[func],type_ignores=[]),'abstract.py','exec'),namespace)
-        alignment=namespace[func.name]
+                   'get_layers_from_vllm_config':lambda config,kind:config.layers}
+        exec(compile(ast.Module(body=funcs,type_ignores=[]),'abstract.py','exec'),namespace)
+        def alignment(layers):
+            config = SimpleNamespace(layers=layers, cache_config=SimpleNamespace(enable_prefix_caching=True))
+            return namespace['get_mamba_prefill_checkpoint_alignment'](config)
         with patch.dict(os.environ,{},clear=True):
             self.assertEqual(alignment({'gdn':Layer(64),'ple':Layer(1)}),64)
             self.assertIsNone(alignment({'gdn':Layer(64),'other':Layer(None)}))

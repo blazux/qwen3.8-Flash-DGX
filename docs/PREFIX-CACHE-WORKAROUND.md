@@ -1,6 +1,6 @@
 # Prefix-cache checkpoint workaround
 
-This opt-in workaround targets the pinned **vLLM 0.33.0** image. It avoids the
+This opt-in workaround targets the pinned **vLLM 0.35.0** image. It avoids the
 internal recurrent-state prefill checkpoint path while retaining prefix reuse,
 MTP and the configured weight and KV formats.
 
@@ -22,7 +22,7 @@ The exact numerical cause remains under investigation.
 `serve` replaces the named container and reloads the model. The profile uses
 the NVIDIA hybrid checkpoint, **262144 context tokens, YaRN off**, MTP3, BF16
 recurrent state, 13 GiB FP8 KV, prefix caching and a loopback API binding.
-Its image tag is `qwen38-flash-dgx:v0.33-prefix-safe`.
+Its image tag is `qwen38-flash-dgx:v0.35-prefix-safe`.
 If a gateway connects through another interface, select a `PORT` binding it can
 reach; see the [serving reference](SERVING.md).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dflash/DFlash2: open the Qwen4Exp drafter seam in the vLLM v0.32.0 image.
+"""dflash/DFlash2: open the Qwen4Exp drafter seam in the vLLM image.
 
 Measured 2026-10-27 on the GB10: with a DFlash2 draft configured,
 method=dflash parses and vLLM resolves the DFlash2DraftModel class, then
@@ -51,7 +51,7 @@ What remains is what this script does:
                       untouched, so an unconfigured boot (method=mtp etc.) is
                       byte-identical: the guard tuple is empty and no combine
                       call is issued.
-  (c) common/qsa_cache.py - the ring widening of vllm#54912, verbatim port
+  (c) common/qsa_indexer.py - the ring widening of vllm#54912, verbatim port
                       (open upstream, needed for num_speculative_tokens >= 5):
                       a K whose minimal whole-group ring does not divide the
                       attention block size used to assert-killed the boot on
@@ -59,15 +59,15 @@ What remains is what this script does:
                       factor. Same returned capacity whenever the old assert
                       passed, so the MTP path is untouched.
 
-    python3 patch_dflash_qwen4exp.py /usr/local/lib/python3.12/dist-packages
+    python3 patch_dflash_qwen4exp.py /usr/local/lib/python3.14/dist-packages
 """
 import ast
 import sys
 
-SP = sys.argv[1] if len(sys.argv) > 1 else "/usr/local/lib/python3.12/dist-packages"
+SP = sys.argv[1] if len(sys.argv) > 1 else "/usr/local/lib/python3.14/dist-packages"
 CFG = f"{SP}/vllm/model_executor/models/config.py"
 MDL = f"{SP}/vllm/models/qwen4_exp/nvidia/model.py"
-QSA = f"{SP}/vllm/models/qwen4_exp/common/qsa_cache.py"
+QSA = f"{SP}/vllm/models/qwen4_exp/common/qsa_indexer.py"
 
 
 def edit(path, old, new, why):
@@ -218,22 +218,22 @@ if "qwen38-flash-dgx: dflash target seam" not in s:
 else:
     print("  already applied: model.py dflash seam tail")
 
-# --- (c) common/qsa_cache.py: ring widening for depths >= 5 (vllm#54912) ---
+# --- (c) common/qsa_indexer.py: ring widening for depths >= 5 (vllm#54912) ---
 edit(
     QSA,
     "from vllm.config.cache import CacheDType\n",
     "from vllm.config.cache import CacheDType\nfrom vllm.logger import init_logger\n",
-    "qsa_cache logger import",
+    "qsa_indexer logger import",
 )
 edit(
     QSA,
     "\n\n\ndef canonical_qsa_rope_positions(positions: torch.Tensor) -> torch.Tensor:",
     "\n\n\nlogger = init_logger(__name__)\n\n\ndef canonical_qsa_rope_positions(positions: torch.Tensor) -> torch.Tensor:",
-    "qsa_cache module logger",
+    "qsa_indexer module logger",
 )
 edit(
     QSA,
-    "\n\nclass QSAKeyStateCache(_QSAStateCache):",
+    "\n\nclass QSARawKeyCache(_QSAIndexerCache):",
     '''
 
 # The ring may be widened past the minimal whole-group size by at most this
@@ -287,8 +287,8 @@ def qsa_ring_capacity(
     )
 
 
-class QSAKeyStateCache(_QSAStateCache):''',
-    "qsa_cache qsa_ring_capacity",
+class QSARawKeyCache(_QSAIndexerCache):''',
+    "qsa_indexer qsa_ring_capacity",
 )
 edit(
     QSA,
@@ -311,7 +311,7 @@ edit(
             vllm_config.num_speculative_tokens,
             self.cache_config.block_size,
         )""",
-    "qsa_cache ring widening in get_kv_cache_spec",
+    "qsa_indexer ring widening in get_kv_cache_config",
 )
 
 for path in (CFG, MDL, QSA):

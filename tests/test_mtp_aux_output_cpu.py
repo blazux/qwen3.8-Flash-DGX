@@ -82,7 +82,7 @@ class MtpAuxOutputTest(unittest.TestCase):
     def test_draft_disables_aux_without_mutating_target(self):
         target = self.target()
         original_aux = target.aux_output_config
-        draft = installed_helper()(target, 48)
+        draft = installed_helper()(target, 48, 1)
         self.assertIs(draft.model_config, target.speculative_config.draft_model_config)
         self.assertFalse(draft.aux_output_config.enabled)
         self.assertIsNone(draft.aux_output_config.max_bytes)
@@ -95,7 +95,7 @@ class MtpAuxOutputTest(unittest.TestCase):
 
     def test_aux_disabled_control(self):
         target = self.target(enabled=False)
-        draft = installed_helper()(target, 48)
+        draft = installed_helper()(target, 48, 1)
         self.assertFalse(draft.aux_output_config.enabled)
         self.assertFalse(target.aux_output_config.enabled)
         self.assertIs(draft.speculative_config, target.speculative_config)

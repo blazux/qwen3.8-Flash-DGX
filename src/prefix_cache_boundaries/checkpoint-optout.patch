@@ -7,14 +7,14 @@
  from abc import abstractmethod
  from collections.abc import Iterable
  from math import lcm, prod
-@@ -101,6 +102,10 @@
-     None unless every Mamba layer declares one: the scheduler takes internal
-     checkpoints only when every Mamba group can export them.
-     """
+@@ -120,6 +121,10 @@ def get_mamba_num_speculative_blocks(vllm_config: VllmConfig) -> int:
+ def _get_mamba_checkpoint_alignment_info(
+     vllm_config: VllmConfig,
+ ) -> tuple[int | None, bool]:
 +    # Local diagnostic opt-out: use ordinary boundary-split prefills in every
 +    # Mamba group, keeping scheduler, allocation, and checkpoint export in sync.
 +    if os.environ.get("VLLM_DGX_SPLIT_PREFILL") == "1":
-+        return None
-     alignment = 1
-     for layer in get_layers_from_vllm_config(
-         vllm_config,
++        return None, False
+     if not vllm_config.cache_config.enable_prefix_caching:
+         return None, False
+     layers = get_layers_from_vllm_config(

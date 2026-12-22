@@ -1,15 +1,14 @@
 # Qwen3.8-Flash-Next on DGX Spark
 
-Run Qwen3.8-Flash-Next on one NVIDIA DGX Spark or ASUS GX10 with **vLLM 0.33**.
+Run Qwen3.8-Flash-Next on one NVIDIA DGX Spark or ASUS GX10 with **vLLM 0.35**.
 The default profile, **`mtp-fast`**, serves the NVIDIA hybrid checkpoint at up
 to **500k tokens**. Optional profiles support **1M tokens**. The image reads the
-large PLE embedding table from NVMe via `mmap` to leave memory for the KV cache.
+large PLE embedding table from NVMe to leave memory for the KV cache.
 
 ## Quickstart
 
 You need a GB10 system with 128 GB of unified memory, Docker with the NVIDIA
-runtime, and roughly 140 GB of free disk for the weights plus 13 GB for the
-hybrid layout. Use NVMe for the weight cache.
+runtime, and roughly 140 GB of free disk for the weights. Use NVMe for the weight cache.
 
 ```bash
 git clone https://github.com/blazux/qwen3.8-Flash-DGX.git
@@ -21,7 +20,7 @@ cd qwen3.8-Flash-DGX
 ./flash test
 ```
 
-`setup` builds the image, downloads the weights and prepares the hybrid layout.
+`setup` builds the image and downloads the weights.
 The download is resumable. Startup loads roughly 75 GiB of weights and typically
 takes a few minutes.
 
@@ -74,6 +73,14 @@ Complex marker copies still failed in 7/14 protected calls, so this is a
 specialized workaround, not a general premature-EOS or answer-quality fix.
 See [results and coverage limits](docs/validation/ISSUE31-CHAT-ENCODING-20261129.md)
 before enabling it.
+
+## vLLM v0.35 port
+
+The image is now based on vLLM 0.35. The hybrid checkpoint and the PLE `mmap`
+patch are replaced by vLLM options, so there is no conversion step. Some parser
+protections and the `radixark-graft` profile are not ported yet. See the
+[patch-by-patch notes, checks and known gaps](docs/VLLM-035.md). The measurements
+below are from vLLM 0.33.
 
 ## vLLM v0.33 upgrade
 
@@ -152,6 +159,7 @@ With `published`, lower `CTX` if the engine reports a smaller KV ceiling.
 ## Documentation
 
 - [Serving reference](docs/SERVING.md) for the full profile list, tuning, TLS, diagnostics and benchmarks.
+- [vLLM 0.35](docs/VLLM-035.md) for the port, its checks and known gaps.
 - [vLLM 0.33](docs/VLLM-033.md) for upgrade details and measured workloads.
 - [Prefix-cache checkpoint workaround](docs/PREFIX-CACHE-WORKAROUND.md) for activation, fresh/cache-hit probes and validation limits.
 - [GB10 0.31 to 0.33 comparison](docs/GB10-031-033-20261110.md) for paired

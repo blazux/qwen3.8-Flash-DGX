@@ -79,12 +79,12 @@ load_profile() {
   export NAME="${NAME:-qwen38-flash}" PORT="${PORT:-18300}" MODE="${MODE:-nvfp4}"
   export MODEL="${MODEL:-$MODEL_DEFAULT}" HF_CACHE="${HF_CACHE:-$HOME/.cache/huggingface}"
   export GPU_MEM="${GPU_MEM:-0.80}" KV_DTYPE="${KV_DTYPE:-auto}"
-  export IMAGE="${IMAGE:-qwen38-flash-dgx:v0.33}"
+  export IMAGE="${IMAGE:-qwen38-flash-dgx:v0.35}"
   export DRAFT_MODEL="${DRAFT_MODEL:-}" DRAFT_TOKENS="${DRAFT_TOKENS:-4}"
 }
 
 # The image must match the current recipe. Retain old images locally for rollback.
-BASE_EXPECTED=v0.33
+BASE_EXPECTED=v0.35
 
 # Same snapshot resolution as scripts/serve.sh (refs/main first).
 snapshot_dir() {
@@ -137,11 +137,15 @@ except Exception:
     pass
 PY
 }
-have_hybrid()   { local s; s="$(snapshot_dir)"; [ -n "$s" ] && [ -f "${s}-fp8hybrid/.prepared" ]; }
-# A hybrid layout prepared from an incomplete download misses files the snapshot has since gained;
-# scripts/prepare-hybrid.sh repairs it (issue #17).
-hybrid_stale()  { local s; s="$(snapshot_dir)"; [ -n "$s" ] && missing_files "${s}-fp8hybrid"; }
-have_graft()    { local s; s="$(snapshot_dir)"; [ -n "$s" ] && [ -f "${s}-fp8hybrid-mtpnvfp4/.prepared" ]; }
+# MODE=hybrid needs no converted checkpoint since v0.35; these are the cases it does not cover.
+mode_problem() {
+  MODE_PROBLEM=""
+  case "$MODE" in
+    hybrid-mtp) MODE_PROBLEM="MODE=hybrid-mtp (the RadixArk graft) is not ported to the $BASE_EXPECTED image yet — use MODE=hybrid" ;;
+    hybrid) if [ "$(quant_method)" = compressed-tensors ]; then MODE_PROBLEM="$MODEL is a compressed-tensors checkpoint: its side layers are already quantized — use the 'published' profile (MODE=nvfp4)"; fi ;;
+  esac
+  [ -n "$MODE_PROBLEM" ]
+}
 have_image()    { docker image inspect "$IMAGE" >/dev/null 2>&1; }
 # DRAFT_MODEL (a dflash draft model, e.g. incoai's DFlash2) lives in its own HF repo;
 # same snapshot resolution as the main checkpoint (refs/main first).
@@ -237,19 +241,7 @@ cmd_doctor() {
     if [ -n "$miss" ]; then warn "checkpoint INCOMPLETE, missing or dangling: $miss — re-run scripts/download-weights.sh (resumable), and prepare-hybrid.sh only after that"; else info "checkpoint not downloaded yet (126 GiB)"; fi
     if [ "${free:-0}" -ge 140 ]; then ok "${free} GB free on that filesystem (140 needed)"; else fail "${free:-?} GB free on that filesystem, 140 needed for the download"; fi
   fi
-  case "$MODE" in
-    hybrid|hybrid-mtp)
-      if have_weights && [ "$(quant_method)" = compressed-tensors ]; then
-        warn "$MODEL is a compressed-tensors checkpoint: its side layers are already quantized, the hybrid conversion does not apply — use the 'published' profile (MODE=nvfp4)"
-      elif have_hybrid; then
-        local stale; stale="$(hybrid_stale)"
-        if [ -n "$stale" ]; then warn "hybrid layout prepared from an INCOMPLETE download, missing: $stale — run scripts/prepare-hybrid.sh again, it repairs it (issue #17)"; else ok "hybrid checkpoint prepared (-fp8hybrid)"; fi
-      else
-        info "hybrid checkpoint not prepared yet (one-time, ~10 min, +13 GB)"; [ "${free:-0}" -ge 15 ] || fail "${free:-?} GB free, 15 needed for prepare-hybrid"; fi ;;
-  esac
-  if [ "$MODE" = hybrid-mtp ]; then
-    if have_graft; then ok "MTP graft prepared (-fp8hybrid-mtpnvfp4)"; else info "MTP graft not prepared yet (one-time, ~5 min, +3.4 GB download)"; fi
-  fi
+  mode_problem && fail "$MODE_PROBLEM"
   if [ -n "${DRAFT_MODEL:-}" ]; then
     if have_draft; then ok "draft model present: $(draft_snapshot_dir)"; else info "draft model not downloaded yet (one-time, ~1.2 GiB: ./flash setup $profile or scripts/download-draft.sh)"; fi
     info "dflash is live since patch 23 (vllm#56088 seams; rebuild the image after pulling): matched measurement at DRAFT_TOKENS=4: 57.0 vs 45.2 tok/s with MTP=2 (+26% single-request throughput); no quality degradation observed in validation; allow extra GPU memory"
@@ -273,28 +265,18 @@ cmd_setup() {
   validate_split_prefill || exit 1
   echo "setup — profile '$profile' (image $IMAGE, mode $MODE). Every step is skipped when already done."
 
-  step "1/4 image $IMAGE"
+  step "1/2 image $IMAGE"
   if have_image && [ "$(image_base)" = "$BASE_EXPECTED" ] \
      && { [ -z "$DRAFT_MODEL" ] || image_has_dflash; } \
      && require_split_prefill; then ok "already built (base $BASE_EXPECTED, required capabilities present)"; else
     [ -f "$HERE/Dockerfile" ] || die "Dockerfile not found in $HERE"
     run docker build -t "$IMAGE" "$HERE"; ok "built"; fi
 
-  step "2/4 weights ($MODEL, ~124 GiB, resumable)"
+  step "2/2 weights ($MODEL, ~124 GiB, resumable)"
   if have_weights; then ok "already downloaded: $(snapshot_dir)"; else
     run env IMAGE="$IMAGE" MODEL="$MODEL" HF_CACHE="$HF_CACHE" "$HERE/scripts/download-weights.sh"; ok "downloaded"; fi
 
-  step "3/4 hybrid checkpoint (fp8 side layers, one-time)"
-  case "$MODE" in
-    hybrid|hybrid-mtp)
-      if have_hybrid; then ok "already prepared"; else run env IMAGE="$IMAGE" MODEL="$MODEL" HF_CACHE="$HF_CACHE" "$HERE/scripts/prepare-hybrid.sh"; ok "prepared"; fi ;;
-    *) info "not needed for MODE=$MODE" ;;
-  esac
-
-  step "4/4 NVFP4 MTP draft experts graft (one-time)"
-  if [ "$MODE" = hybrid-mtp ]; then
-    if have_graft; then ok "already prepared"; else run env IMAGE="$IMAGE" MODEL="$MODEL" HF_CACHE="$HF_CACHE" "$HERE/scripts/prepare-mtp-graft.sh"; ok "prepared"; fi
-  else info "not needed for MODE=$MODE"; fi
+  if mode_problem; then die "$MODE_PROBLEM"; fi
 
   if [ -n "${DRAFT_MODEL:-}" ]; then
     step "+ DFlash draft model $DRAFT_MODEL (one-time, ~1.2 GiB)"
@@ -320,14 +302,12 @@ cmd_serve() {
   fi
   require_split_prefill || exit 1
   have_weights || die "weights not downloaded — run: ./flash setup $profile"
-  case "$MODE" in hybrid|hybrid-mtp) have_hybrid || die "hybrid checkpoint not prepared — run: ./flash setup $profile"
-    local stale; stale="$(hybrid_stale)"; [ -z "$stale" ] || die "hybrid layout is missing $stale (prepared from an incomplete download, issue #17) — run scripts/prepare-hybrid.sh again, it repairs it" ;; esac
-  [ "$MODE" = hybrid-mtp ] && { case "$MODEL" in RadixArk/*) ;; *) die "MODE=hybrid-mtp (the NVFP4 draft-experts graft) only applies to RadixArk/Qwen3.8-Flash-Next-NVFP4, whose MTP drafter is bf16; $MODEL already ships an fp8 drafter — use MODE=hybrid" ;; esac; have_graft || die "MTP graft not prepared — run: ./flash setup $profile"; }
+  if mode_problem; then die "$MODE_PROBLEM"; fi
   [ -n "${DRAFT_MODEL:-}" ] && { have_draft || die "draft model not downloaded — run: ./flash setup $profile"; }
   local b; b="$(image_base)"
   [ "$b" != "$BASE_EXPECTED" ] && die "$IMAGE is an old '${b:-unlabeled}' build, this recipe needs the $BASE_EXPECTED base — run: ./flash setup $profile"
   if [ "$(container_state)" = running ]; then info "$NAME is running and will be replaced"; fi
-  if [ "$DRY" = 1 ]; then info "dry run: would exec scripts/serve.sh with the environment above"; redact_secrets "$(env)" | grep -E '^(MODE|IMAGE|NAME|SERVED_MODEL_NAME|PORT|CTX|YARN|MTP|DRAFT_MODEL|DRAFT_TOKENS|SEQS|CPUSET|MAMBA_SSM_DTYPE|GPU_MEM|KV_DTYPE|PREFIX_CACHE|SPLIT_PREFILL|DET_TOPK|EXACT_TOPK|DRAFT_VOCAB|MADVISE|FAST_ROWS|EFFORT_ALIAS|PREWARM|COMPILE_CACHE|EXTRA|DOCKER_EXTRA|LOG_REQUESTS|WORKERS)=' | sort | sed 's/^/    /'; return 0; fi
+  if [ "$DRY" = 1 ]; then info "dry run: would exec scripts/serve.sh with the environment above"; redact_secrets "$(env)" | grep -E '^(MODE|IMAGE|NAME|SERVED_MODEL_NAME|PORT|CTX|YARN|MTP|DRAFT_MODEL|DRAFT_TOKENS|SEQS|CPUSET|MAMBA_SSM_DTYPE|GPU_MEM|KV_DTYPE|PREFIX_CACHE|SPLIT_PREFILL|DET_TOPK|EXACT_TOPK|DRAFT_VOCAB|EFFORT_ALIAS|COMPILE_CACHE|EXTRA|DOCKER_EXTRA|LOG_REQUESTS)=' | sort | sed 's/^/    /'; return 0; fi
   remember_profile "$profile"
   exec "$HERE/scripts/serve.sh"
 }
@@ -373,8 +353,6 @@ cmd_status() {
     {
       echo "$lg" | grep -E 'QSADET active' | tail -1 | sed -E 's/^\([^)]*\) //; s/.*\] //; s/^/deterministic top-k: /'
       echo "$lg" | grep -E 'reduced draft vocabulary enabled' | tail -1 | sed -E 's/^\([^)]*\) //; s/.*\] //'
-      echo "$lg" | grep -E 'fp8 hybrid: [0-9]+ fused modules' | tail -1 | sed -E 's/^\([^)]*\) //; s/.*\] //; s/ so far.*//'
-      echo "$lg" | grep -E 'PLE mmap: (table|serving|prewarm)' | tail -1 | sed -E 's/^\([^)]*\) //; s/.*\] //'
     } | grep -v '^$' | sed 's/^/  /' || true
     local m; m="$(api_curl -sf -m 3 "$API_BASE/metrics" 2>/dev/null || true)"
     if [ -n "$m" ]; then

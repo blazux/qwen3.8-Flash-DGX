@@ -6,7 +6,7 @@ Start with the [README](../README.md) for installation and profile selection.
 
 | profile | recipe | when |
 | --- | --- | --- |
-| `default` / `mtp-fast` | NVIDIA hybrid, MTP3 NVFP4 proposal head, 16k batch, 13 GiB FP8 KV, 500k context | default on vLLM 0.33. [Performance and memory](../README.md#vllm-v033-upgrade) |
+| `default` / `mtp-fast` | NVIDIA hybrid, MTP3 NVFP4 proposal head, 16k batch, 13 GiB FP8 KV, 500k context | default. [Performance and memory on 0.33](../README.md#vllm-v033-upgrade) |
 | `mtp-standard` | NVIDIA hybrid, YaRN 500k, MTP2, reduced draft vocabulary | previous default recipe |
 | `dflash` | `mtp-standard` + the DFlash2 draft model (incoai, 0.6B) instead of the MTP head (`DRAFT_MODEL`, `MTP=0`, `DRAFT_TOKENS=4`) | Higher GPU memory use. Performance varies with the prompt and sampling settings. [v0.33 measurements](VLLM-033.md#what-changed-in-serving). |
 | `radixark-graft` | RadixArk NVFP4 with the NVFP4 MTP draft-experts graft | Use with a prepared RadixArk checkpoint. `context` is an alias. |
@@ -41,14 +41,12 @@ profiles set their own values as shown above.
 
 | Var | Default | Notes |
 | --- | --- | --- |
-| `MODE` | `nvfp4` | `hybrid` = fp8 side layers (see above; needs `scripts/prepare-hybrid.sh`). |
+| `MODE` | `nvfp4` | `hybrid` = fp8 side layers, converted by vLLM while it loads. |
 | `PREFIX_CACHE` | `1` | `--enable-prefix-caching`. Reuses saved prefixes. For fresh/cache-hit differences reported on vLLM 0.33, see the [checkpoint workaround](PREFIX-CACHE-WORKAROUND.md). |
 | `SPLIT_PREFILL` | `0` | `1` selects the existing boundary-split prefill path instead of internal recurrent-state checkpoints. Requires the guarded patch and image capability; prefix reuse remains enabled. See the [workaround guide](PREFIX-CACHE-WORKAROUND.md). |
 | `DET_TOPK` | `1` | Deterministic QSA top-k **kernel** (vllm#55122) at full kernel speed. This flag alone does not guarantee identical end-to-end results with cache reuse. `0` = stock kernel (non-deterministic, may drop attention candidates, issue #3). |
 | `EXACT_TOPK` | `0` | `1` = exact `torch.topk` fallback (deterministic; −8% prefill at 8k, −20–40% at 32k+). Wins over `DET_TOPK` when set. |
 | `DRAFT_VOCAB` | `1` | MTP drafter scores only the 65,536 most frequent tokens (+20% decode, same tournament score, outputs unchanged). `0` = full vocabulary; a path = your own ids (`tools/build_draft_vocab.py`). MTP-head only — ignored for a `DRAFT_MODEL` (dflash) draft, which requires the full verifier vocabulary. |
-| `MADVISE` | `random` | `madvise` on the mmapped PLE table: `random` (no readahead: cold prefill −4–8%, cleaner page cache) or `normal`. |
-| `FAST_ROWS` | `0` | PLE gathers of up to this many unique rows run inline on one thread; larger ones are split across the `WORKERS` pool. `0` sends every gather to the pool, so page faults on rows the page cache dropped overlap instead of queueing: +8% decode at 1 stream, +17% aggregate at 4 streams, same rows (see the 2026-09-14 update). `512` = the old inline fast path, faster only when every row is already cached. |
 | `EFFORT_ALIAS` | `1` | Accept every `reasoning_effort` a client can send. The checkpoints' template takes only `xhigh` (default), `medium` and `low` and 400s the rest — including Claude Code's default `high`. `1` serves a copy of the checkpoint's own template whose effort-resolving line maps `high`/`max` → `xhigh` and `minimal` → `low` (other values render byte-identically; the copy goes to the first writable of `$HF_CACHE/qwen38-flash-dgx/chat-templates/`, `~/.cache/qwen38-flash-dgx/chat-templates/` and `.cache/chat-templates/` in the checkout, and is bind-mounted into the container, so a root-owned HF cache does not disable it). Applied only when the template has that check and that exact line. `0` = the template as shipped. |
 | `SERVED_MODEL_NAME` | `qwen3.8-flash-next` | Model name exposed by the OpenAI-compatible API (`--served-model-name`). Set this to a stable client-facing name without changing the underlying Hugging Face `MODEL`. |
 | `PORT` | `18300` | API port |
@@ -62,12 +60,9 @@ profiles set their own values as shown above.
 | `MTP_DRAFT_QUANT` | | Quantize the MTP proposal head with `fp8` or `nvfp4`. Requires `DRAFT_VOCAB=0`. The `mtp-fast` profile sets `nvfp4`. |
 | `BATCH_TOKENS` | `8192` | Maximum scheduled tokens per engine step. The `mtp-fast` profile sets `16384`. |
 | `KV_DTYPE` | `auto` | Use `fp8_e4m3` for the validated 1M recipes. See [FP8 KV cache](HOW-IT-WORKS.md#fp8-kv-cache-on-the-qsa-path-opt-in) for the implementation and earlier trade-offs. |
-| `PREWARM` | `0` | `1` streams the 48 GiB table once at boot to warm the page cache — steadier first-request latency, ~10 s extra startup. |
-| `WORKERS` | `32` | Threads used for the mmap gather: every gather at the default `FAST_ROWS=0`; with `FAST_ROWS=512`, only gathers above 512 unique rows (decode-sized gathers then run inline). |
 | `COMPILE_CACHE` | | Keep vLLM's, FlashInfer's, Triton's and the CUDA driver's caches across boots — this script recreates the container every run, so by default they are rebuilt each time. `<name>` = four docker volumes, `/abs/path` = four bind mounts. **−37 s of startup** (init engine −26 s) per boot after the first, ~175 MB of disk; only worth setting if something recreates the container for you (a model-swapping proxy, CI, tournament runs, a systemd unit). See [above](#optional-persistent-compile-cache-compile_cache). |
 | `LOG_REQUESTS` | `0` | `1` logs every prompt and output (`--enable-log-requests --enable-log-outputs`, with DEBUG on vLLM's request logger only) so `tools/vllm_watch.py` can show sessions live. Debugging only: it puts user content in the Docker log, unbounded. |
-| `PROM_MULTIPROC` | `0` | `1` runs prometheus_client in multiprocess mode so engine-side metrics (`vllm:ple_mmap_*`) reach `/metrics`. Opt-in, because it stops vLLM exporting its `*_created` samples and the `process_*` / `python_*` metrics (`process_start_time_seconds` included; `vllm:ple_mmap_engine_start_time_seconds` stands in as a restart marker); see *Watching the mmapped table* below. |
-| `KV_CACHE_MEM` | | Passed through as `--kv-cache-memory-bytes`. `GPU_MEM` is a fraction of *total* device memory, so it leaves whatever was already resident on the table; vLLM prints the exact figure it would accept at startup ("Replace gpu_memory_utilization config with `--kv-cache-memory=...`"). On a Spark that headroom is also what the page cache uses for the PLE table, so taking it is a trade, not free memory — watch `vllm:ple_mmap_gather_seconds_total` when you do. |
+| `KV_CACHE_MEM` | | Passed through as `--kv-cache-memory-bytes`. `GPU_MEM` is a fraction of *total* device memory, so it leaves whatever was already resident on the table; vLLM prints the exact figure it would accept at startup ("Replace gpu_memory_utilization config with `--kv-cache-memory=...`"). On a Spark that headroom is also what the page cache uses for the PLE table, so taking it is a trade, not free memory. |
 | `EXTRA` | | Extra vLLM flags, passed verbatim — e.g. `--long-prefill-token-threshold 1024` for multi-client responsiveness (see [the concurrency section](#decoding-clients-stall-while-other-clients-prefill-the-long-prefill-token-threshold-slider)), `--api-key <secret>`. |
 | `DOCKER_EXTRA` | | Extra `docker run` options, e.g. `-v /srv/certs:/certs:ro -e TRANSFORMERS_OFFLINE=1`. Whitespace separates arguments; embedded quotes, shell substitutions and wildcards are not evaluated. Paths and values must not contain whitespace. Shown in `DRY=1 ./flash serve` output. |
 
@@ -95,6 +90,8 @@ FLASH_CA=/srv/certs/ca.pem scripts/smoke-test.sh https://spark.example:8000
 ```
 
 ### Watching the mmapped table (`vllm:ple_mmap_*`)
+
+> Up to vLLM 0.33 only. The 0.35 image reads the table through vLLM itself, which has no such counters.
 
 The PLE table is the one component whose cost depends on runtime state rather than
 configuration: how much of its 47.7 GiB the page cache is holding decides your prefill
@@ -205,6 +202,8 @@ mattered (−80 s of init engine) and Triton's made no difference; those measure
 
 ### NVFP4 MTP draft experts (`MODE=hybrid-mtp`, RadixArk only)
 
+> Not ported to the vLLM 0.35 image yet.
+
 **RadixArk only**: NVIDIA's checkpoint already ships its MTP drafter in fp8 (that is where its KV
 advantage comes from), so there is nothing to graft and `MODE=hybrid-mtp` refuses it; the `context`
 profile pins `MODEL=RadixArk/…` for that reason. A graft on top of the RadixArk hybrid: the MTP draft head's routed experts (BF16 fused, ~4.7 GiB)
@@ -302,8 +301,7 @@ smaller chunks do have one unambiguous benefit: peak swap-out during the prefill
   (or `512` if TTFT matters less than never stalling). Confirmed in the field by
   [@techfury90](https://github.com/techfury90) with 2–6 parallel agents. Keep swap small
   (`vm.swappiness=10` — the Spark default is 60; a 134 GB swap file lets the kernel page vLLM
-  itself out instead of dropping cache, and once it is swapped every step page-faults) and use
-  `PREWARM=1`. Lower `GPU_MEM` (0.75) only if the box is actually swapping: with several
+  itself out instead of dropping cache, and once it is swapped every step page-faults). Lower `GPU_MEM` (0.75) only if the box is actually swapping: with several
   long-context agents the KV pool matters more than page cache for the table. `SEQS=4` limits
   how many prefills can interleave.
 - The structural way out is a second Spark: the four ConnectX-7 ports exist for that, and
@@ -357,7 +355,7 @@ for each arm.
 - NVFP4 MTP draft experts (the `hybrid-mtp` graft donor): **[Inferact/Qwen3.8-Flash-Next-NVFP4](https://huggingface.co/Inferact/Qwen3.8-Flash-Next-NVFP4)**; the graft recipe follows
   [thavoc's graft write-up](https://gist.github.com/thavoc/d7083457f6f2d981f879670c34df34ab)
   and [Peuqui/mtp-quant-transplant](https://github.com/Peuqui/mtp-quant-transplant).
-- Serving engine and base image: **vLLM** (`vllm/vllm-openai:v0.33.0`; the model's support started as
+- Serving engine and base image: **vLLM** (`vllm/vllm-openai:v0.35.0`; the model's support started as
   the `release/qwen38next` recipe / PR #53896); the Mamba state-copy race fix is
   [vllm#50729](https://github.com/vllm-project/vllm/pull/50729) by **@AndreasKaratzas**.
 - GB10 FLA fixes, the faster PLE gather, the state-copy guard and the fp8 side-layer

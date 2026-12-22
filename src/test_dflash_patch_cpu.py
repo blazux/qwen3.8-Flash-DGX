@@ -3,9 +3,9 @@
 
     python3 src/test_dflash_patch_cpu.py
 
-Fixtures are syntactically valid windows of the v0.33.0 files around every
+Fixtures are syntactically valid windows of the v0.35.0 files around every
 anchor the patch edits (anchors copied byte-exact from
-https://github.com/vllm-project/vllm/tree/v0.33.0). Checks:
+https://github.com/vllm-project/vllm/tree/v0.35.0). Checks:
   1. the patcher runs clean and idempotent over a fake dist-packages tree;
   2. every edit landed in the right file with the right shape;
   3. a drifted anchor refuses loudly instead of half-patching;
@@ -101,12 +101,12 @@ def canonical_qsa_rope_positions(positions: torch.Tensor) -> torch.Tensor:
     return positions
 
 
-class _QSAStateCache:
+class _QSAIndexerCache:
     pass
 
 
-class QSAKeyStateCache(_QSAStateCache):
-    def get_kv_cache_spec(self, vllm_config):
+class QSARawKeyCache(_QSAIndexerCache):
+    def get_kv_cache_config(self, vllm_config):
         # Hold the open group's committed keys plus every row a speculative
         # step stores before acceptance is known, rounded up to whole groups so
         # the ring divides the attention block size (it joins the LCM that sets
@@ -126,7 +126,7 @@ def make_tree(root, mdl=MDL_FIXTURE, cfg=CFG_FIXTURE, qsa=QSA_FIXTURE):
     for sub, name, body in (
         ("vllm/model_executor/models", "config.py", cfg),
         ("vllm/models/qwen4_exp/nvidia", "model.py", mdl),
-        ("vllm/models/qwen4_exp/common", "qsa_cache.py", qsa),
+        ("vllm/models/qwen4_exp/common", "qsa_indexer.py", qsa),
     ):
         if body is None:
             continue
@@ -153,7 +153,7 @@ def main() -> None:
         assert rc2 == 0 and out2.count("already applied: ") == 12, out2
         cfg = open(os.path.join(tree, "vllm/model_executor/models/config.py")).read()
         mdl = open(os.path.join(tree, "vllm/models/qwen4_exp/nvidia/model.py")).read()
-        qsa = open(os.path.join(tree, "vllm/models/qwen4_exp/common/qsa_cache.py")).read()
+        qsa = open(os.path.join(tree, "vllm/models/qwen4_exp/common/qsa_indexer.py")).read()
         # 2. shapes
         assert '"dflash",\n            "dspark",\n            "ngram",' in cfg, cfg
         assert "class Qwen4ExpModel(nn.Module, EagleModelMixin):" in mdl
@@ -180,7 +180,7 @@ def main() -> None:
         # 4. ring math (PR #54912 expectations incl. GB10 block sizes)
         import logging
         logging.Logger.info_once = lambda self, *a: None  # vllm logger extension
-        body = re.search(r"QSA_RING_MAX_WIDENING = 2.*?class QSAKeyStateCache", qsa, re.S).group(0)
+        body = re.search(r"QSA_RING_MAX_WIDENING = 2.*?class QSARawKeyCache", qsa, re.S).group(0)
         ns = {"logger": logging.getLogger("qsa"), "cdiv": lambda a, b: -(-a // b)}
         exec(body[: body.index("class QSA")], ns)
         f = ns["qsa_ring_capacity"]

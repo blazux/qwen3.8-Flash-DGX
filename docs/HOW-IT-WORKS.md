@@ -1,5 +1,9 @@
 # How it works
 
+> The vLLM 0.35 image replaces the PLE mmap patch, the converted hybrid checkpoint and most of the
+> weight-loading patches with upstream features. Those sections describe the 0.33 image; see
+> [vLLM 0.35](VLLM-035.md).
+
 ## The memory problem
 
 Qwen3.8-Flash-Next is a sparse MoE with an unusual extra component: a **51B-parameter

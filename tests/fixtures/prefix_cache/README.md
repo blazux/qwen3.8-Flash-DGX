@@ -1,6 +1,6 @@
 # vLLM source fixture
 
-`abstract_v033.py` is the unmodified inspected vLLM 0.33 source file
+`abstract_v035.py` is the unmodified inspected vLLM 0.35 source file
 `vllm/model_executor/layers/mamba/abstract.py`, extracted from the pinned image
 used by this recipe. Its SHA-256 is recorded in
 `src/prefix_cache_boundaries/manifest.json`. Copyright belongs to the vLLM

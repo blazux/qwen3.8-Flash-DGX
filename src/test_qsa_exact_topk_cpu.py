@@ -6,7 +6,7 @@
 import os
 import torch
 
-QSA = "/usr/local/lib/python3.12/dist-packages/vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py"
+QSA = "/usr/local/lib/python3.14/dist-packages/vllm/models/qwen4_exp/nvidia/ops/qsa_indexer.py"
 src = open(QSA).read()
 tail = src[src.index("# --- GX10: QSA top-k variants"):]
 ns = {"torch": torch, "os": os}

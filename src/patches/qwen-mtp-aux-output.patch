@@ -5,10 +5,10 @@
  from vllm import envs
  from vllm.config import VllmConfig, replace, set_current_vllm_config
 +from vllm.config.aux_output import AuxOutputConfig
- from vllm.distributed import get_pp_group
  from vllm.forward_context import get_forward_context, is_forward_context_available
- from vllm.model_executor.layers.fused_moe.utils import (
-@@ -162,6 +163,8 @@
+ from vllm.kernels.triton.fused_pre_fc_norms import fused_pre_fc_norms_split
+ from vllm.model_executor.layers.layernorm import GemmaRMSNorm
+@@ -170,6 +171,8 @@
      draft_vllm_config = replace(
          vllm_config,
          model_config=speculative_config.draft_model_config,

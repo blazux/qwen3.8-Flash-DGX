@@ -14,14 +14,15 @@ def apply(path):
         print('Already patched')
         return
     if digest != manifest['original_sha256']:
-        raise SystemExit('Source differs from the inspected v0.33 file; refusing to patch')
-    old = '    alignment = 1\n    for layer in get_layers_from_vllm_config('
+        raise SystemExit('Source differs from the inspected v0.35 file; refusing to patch')
+    old = '''    if not vllm_config.cache_config.enable_prefix_caching:
+        return None, False
+    layers = get_layers_from_vllm_config('''
     new = '''    # Local diagnostic opt-out: use ordinary boundary-split prefills in every
     # Mamba group, keeping scheduler, allocation, and checkpoint export in sync.
     if os.environ.get("VLLM_DGX_SPLIT_PREFILL") == "1":
-        return None
-    alignment = 1
-    for layer in get_layers_from_vllm_config('''
+        return None, False
+''' + old
     text = source.decode()
     if text.count(old) != 1:
         raise SystemExit("Expected one capability-query match; refusing to patch")

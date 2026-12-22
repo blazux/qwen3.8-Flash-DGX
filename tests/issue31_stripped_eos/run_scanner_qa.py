@@ -11,7 +11,7 @@ from pathlib import Path
 def main():
     root = Path(__file__).resolve().parent
     repo = root.parents[1]
-    fixture = root.parent / 'fixtures/stripped_eos/token_id_scanner_v033.py'
+    fixture = root.parent / 'fixtures/stripped_eos/token_id_scanner_v035.py'
     spec = importlib.util.spec_from_file_location('apply_eos_patch', repo / 'src/parser_eos/apply_patch.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

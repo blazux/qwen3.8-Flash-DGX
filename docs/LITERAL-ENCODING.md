@@ -46,12 +46,12 @@ generation. The model can still generate an incorrect value or stop early.
 ## Enable the server and the request
 
 Use a rebuilt image containing Dockerfile patch 26. An older image with the same
-`v0.33` tag is insufficient; `./flash setup` may skip an image whose base already
+`v0.35` tag is insufficient; `./flash setup` may skip an image whose base already
 matches. A separate tag keeps the existing image available:
 
 ```bash
-docker build -t qwen38-flash-dgx:v0.33-literal .
-./flash serve mtp-fast IMAGE=qwen38-flash-dgx:v0.33-literal \
+docker build -t qwen38-flash-dgx:v0.35-literal .
+./flash serve mtp-fast IMAGE=qwen38-flash-dgx:v0.35-literal \
   EXTRA='--tokenizer-mode qwen_literal'
 ```
 
